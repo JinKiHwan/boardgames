@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090e19">
+<title>밤의 보드클럽</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f5d59a' d='M22 14A10 10 0 0 1 10 2a10 10 0 1 0 12 12Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/game.css">
+<link rel="preload" href="/village.webp" as="image">
+<link rel="preload" href="/islands.webp" as="image">
+<link rel="preload" href="/terrain.webp" as="image">
+<link rel="preload" href="/villages.webp" as="image">
+<link rel="preload" href="/roles.webp" as="image">
+<link rel="stylesheet" href="/club.css">
+<script defer src="/club.js"></script>
+<script defer src="/voyage.js"></script>
+<script defer src="/game.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <clipPath id="hamletCut"><path transform="translate(-22 -24) scale(.0859375)" d="M157 12H180V29L256 43 181 69V76L270 139 238 174 287 149 329 144 352 156V86L383 68 422 85 409 153 475 249 446 272 447 311 468 330 463 418 402 454 320 477 264 474 246 491 87 448 62 436 47 411V367L83 343V311L111 294 110 221 92 219 89 167 65 133 159 75Z"/></clipPath>
+ <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14A10 10 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z"/><path d="M17 2l.9 3.1L21 6l-3.1.9L17 10l-.9-3.1L13 6l3.1-.9Z"/></symbol>
+ <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.7M18 14q4 1 4 6"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+ <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13-1q4 4 0 8m3-11q6 7 0 14"/></symbol>
+ <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m0-6-6 6"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+ <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></symbol>
+ <symbol id="talk" viewBox="0 0 24 24"><path d="M21 14q0 3-3 3h-8l-6 4v-4q-2 0-2-3V7q0-3 3-3h13q3 0 3 3Z"/><path d="M7 9h9m-9 4h5"/></symbol>
+ <symbol id="vote" viewBox="0 0 24 24"><path d="M6 12H4l-2 5v4h20v-4l-2-5h-2M7 15h10M6 8l6-6 6 6-6 6Z"/></symbol>
+ <symbol id="crown" viewBox="0 0 24 24"><path d="M5 16 2 6l6 4 4-7 4 7 6-4-3 10ZM6 20h12"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+</svg>
+<header>
+ <div class="meta"><svg><use href="#moon"/></svg> 밤의 보드클럽</div>
+ <div class="brand"><svg><use href="#moon"/></svg>늑대의 흔적</div>
+ <nav>
+  <button id="music" aria-pressed="false"><svg><use href="#mute"/></svg><span>음악 켜기</span></button>
+  <input aria-label="음악 음량" id="volume" type="range" value="22" max="100">
+  <i></i>
+  <button data-a="rules"><svg><use href="#book"/></svg>게임 방법</button>
+ </nav>
+</header>
+<div id="notice" role="alert"></div>
+<main>
+ <div id="login">
+  <section id="invited" hidden></section>
+  <div class="clubTitle"><h1>게임 선택</h1><small>같은 Wi-Fi에서 함께 플레이하세요</small></div>
+  <form id="join">
+   <div class="choices">
+    <button type="button" class="cover voyage" data-game="voyage" aria-pressed="true">
+     <span class="tick"><svg><use href="#check"/></svg></span>
+     <span class="caption"><small>전략 · 자원 교환</small><b>별빛 항로</b><span>2~4명 · 최대 6명</span></span>
+    </button>
+    <button type="button" class="cover wolf" data-game="wolf" aria-pressed="false">
+     <span class="tick"><svg><use href="#check"/></svg></span>
+     <span class="caption"><small>추리 · 심리전</small><b>늑대의 흔적</b><span>3~10명</span></span>
+    </button>
+   </div>
+   <div class="make">
+    <label><svg><use href="#person"/></svg><input id="nick" maxlength="12" placeholder="닉네임" aria-label="닉네임" required autocomplete="nickname"></label>
+    <label><svg><use href="#talk"/></svg><input id="roomName" maxlength="24" placeholder="방 이름 (선택)" aria-label="방 이름"></label>
+    <label id="expand"><input type="checkbox" id="six">6인 확장</label>
+    <button type="submit" class="gold">방 만들기 <svg><use href="#arrow"/></svg></button>
+   </div>
+  </form>
+  <div class="clubTitle"><h2>열린 방 <span id="total"></span></h2><small id="online">연결 중…</small></div>
+  <div id="rooms"></div>
+ </div>
+ <div id="room" hidden>
+  <div id="tools"></div>
+  <button id="quickChat" class="gold" aria-expanded="false" aria-controls="chatPanel"><svg><use href="#talk"/></svg><span>채팅</span></button>
+  <div id="progress">
+   <span id="round"></span><div id="steps"></div><strong id="time"></strong>
+   <div id="bar"></div>
+  </div>
+  <div class="table">
+   <section id="board" class="panel"></section>
+   <section class="panel chat" id="chatPanel">
+    <h2><svg><use href="#talk"/></svg><span id="chatTitle">마을 채팅</span></h2>
+    <div id="log" aria-live="polite"></div>
+    <form id="chat"><input maxlength="240" aria-label="메시지" placeholder="메시지 입력" autocomplete="off" required><button class="gold">전송</button></form>
+   </section>
+  </div>
+ </div>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+ <button class="close" data-a="close" aria-label="닫기"><svg><use href="#close"/></svg></button>
+ <div id="guideBody"></div>
+</dialog>
+<dialog id="event" aria-labelledby="eventTitle"></dialog>
+<template id="rules">
+ <h2 id="guideTitle">게임 방법</h2>
+ <p>3~10명이 함께합니다. 첫 번째 입장자가 방장입니다. 참가자마다 한 장씩, 중앙 세 장소에 한 장씩 뒤집어 둡니다. 시작 늑대는 최소 한 명입니다.</p>
+ <h3>내 카드와 장소 · 각 25초</h3>
+ <p>아래쪽의 내 카드를 눌러 시작 역할을 확인하고 덮으세요. 다시 누르면 시작 카드만 보입니다. 중앙의 종탑·부두·숲길 중 하나를 방문하세요. 혼자 간 사람은 그곳의 시작 카드를 내 기록에서 볼 수 있습니다.</p>
+ <h3>밤 · 역할별 최대 20초</h3>
+ <p>시작 역할 순서로 진행합니다. 내 차례에는 선택 가능한 카드가 밝아집니다. 중앙에만 있는 역할은 잠시 후 자동으로 넘어갑니다. 다른 사람의 단서와 선택은 보이지 않습니다.</p>
+ <p>늑대는 동료의 신호를 봅니다. 탐정은 다른 한 명의 행선지를, 예언자는 다른 한 명 또는 중앙 한 장의 시작 역할을 봅니다. 하수인은 늑대의 신호를 혼자 확인하고 늑대 편으로 승패를 함께합니다.</p>
+ <p>말썽쟁이는 자기 카드를 제외한 두 장을 바꿉니다. 다른 두 명을 선택하거나, 한 명과 자신이 방문한 장소의 중앙 카드를 선택할 수 있습니다.</p>
+ <h3>밤 사냥 · 선택 규칙</h3>
+ <p>기본은 모두 아침을 맞습니다. 방장이 사냥을 켜면 시작 늑대와 단둘이 만난 사람은 하수인이라도 모든 행동이 끝난 뒤 사망합니다. 동료 늑대는 제외됩니다. 사망자는 관전하고, 최종 늑대 전원이 사망하면 마을이 승리합니다.</p>
+ <h3>토론 3분 · 투표 45초</h3>
+ <p>행선지와 역할을 채팅으로 추리하세요. 개인 메모는 나만 봅니다. 투표할 때는 본인을 제외한 한 명 또는 ‘늑대 없음’을 선택해 확정하세요. 미투표는 기권입니다.</p>
+ <p>단독 최다 득표자가 최종 늑대이면 마을이 이깁니다. 모든 늑대 카드가 중앙에 있다면 ‘늑대 없음’이 단독 최다 득표해야 합니다. 그 외에는 늑대 편이 이기며, 늑대 편이 한 명도 없으면 무승부입니다.</p>
+</template>
+<template id="seaRules">
+ <h2 id="guideTitle">별빛 항로</h2>
+ <p>마을에서 자원을 얻고 항구의 의뢰를 완수하세요. 먼저 9점을 모으면 승리합니다. 기본 2~4명, 확장 2~6명입니다.</p>
+ <h3>① 마을과 다리 배치</h3>
+ <p>타일이 펼쳐지면 입장 순서대로 빈 꼭짓점 하나와 거기에 닿는 다리 하나를 선택해 확정하세요. 두 번째 배치는 역순입니다. 3명이라면 1 → 2 → 3 → 3 → 2 → 1 순서입니다. 전원이 마을 두 개와 다리 두 개를 놓고 나면 생산 타일에 2~12의 번호가 무작위로 매겨집니다.</p>
+ <p>내 마을과 다른 참가자의 마을 모두 바로 옆에는 지을 수 없습니다. 마을과 마을 사이에 꼭짓점을 한 곳 이상 비우세요. 이 규칙은 추가 건설에도 적용됩니다.</p>
+ <h3>② 주사위와 생산</h3>
+ <p>각 자원을 두 개씩 갖고 시작합니다. 내 차례에 주사위 두 개를 굴리면 두 눈의 합과 같은 번호의 타일이 자원을 생산합니다. 그 타일의 꼭짓점에 지은 마을 하나당 해당 자원을 한 개씩 받습니다. 다른 사람의 차례에도 생산합니다.</p>
+ <p>붉은색 6과 8은 생산 번호 중 나올 확률이 가장 높습니다(각 5/36). 중앙 등대에는 번호가 없습니다.</p>
+ <h3>③ 합이 7이면 자원 정리 후 도둑 이동</h3>
+ <p>주사위를 굴린 사람도 포함해 자원을 8개 이상 가진 사람은 보유량의 절반을 직접 골라 버립니다. 홀수는 내림으로 계산합니다. 8개나 9개면 4개, 10개나 11개면 5개입니다. 대상자가 모두 확정해야 도둑을 이동할 수 있습니다.</p>
+ <p>7은 생산 번호에서 제외됩니다. 합이 7이면 자원 생산 대신 현재 차례인 사람이 도둑을 다른 생산 타일에 놓습니다. 봉쇄된 타일은 도둑이 떠날 때까지 생산하지 않습니다. 같은 번호의 다른 타일은 정상적으로 생산합니다.</p>
+ <p>선택한 타일에 마을을 둔 상대 한 명에게서 무작위로 자원 1개를 가져올 수 있습니다. 빈손인 상대는 제외됩니다. 약탈 없이 이동할 수도 있습니다. 자원 종류는 당사자에게만 보입니다.</p>
+ <h3>④ 자유 교환</h3>
+ <p>채팅으로 협상하고 내 차례에 상대 옆의 교환을 누르세요. 초대를 수락하면 각자 내 자원을 올립니다. 양쪽이 교환 확정을 누르고 최종 질문에 모두 동의하면 한 번에 교환됩니다. 수량을 바꾸면 두 사람의 동의가 취소됩니다. 횟수 제한은 없습니다.</p>
+ <p>기본 지도는 19칸, 6인 확장은 29칸입니다. 주사위를 굴린 뒤 중앙 등대나 교역소 버튼을 누르면 같은 자원 4개를 원하는 다른 자원 1개로 바꿀 수 있습니다.</p>
+ <p>해안 항구의 두 연결점 중 한 곳에 내 마을이나 다리가 닿으면 그 항구에 표시된 자원 2개로 다른 자원 1개를 받습니다. 네 모퉁이의 항구는 품목이 고정됩니다. 좌우의 물결 표시 항구는 모두가 한 차례씩 마칠 때마다 품목이 바뀝니다. 교역소에서 유리한 비율이 자동 적용됩니다.</p>
+ <h3>⑤ 건설과 납품</h3>
+ <p>주사위를 굴린 후 한 차례에 한 번 건설할 수 있습니다. 나무 1개로 내 마을이나 다리에서 이어지는 다리를 놓거나, 벼와 직물 각 1개로 내 다리 끝에 새 마을을 세우세요. 한 자리에 중복해서 지을 수 없습니다.</p>
+ <p>한 차례에 한 번, 물자를 지불해 의뢰 하나를 완수할 수 있습니다. 거래·건설·납품 순서는 자유입니다. 마치면 차례 종료를 누르세요.</p>
+</template>
+</body>
+</html>
