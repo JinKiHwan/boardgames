@@ -1,5 +1,4 @@
 body:not(.playing):before{background:radial-gradient(ellipse at 28% 0,#1b3049,transparent 64%),linear-gradient(#0e1a2c,#070e1a)}
-body[data-game=voyage]:before{background-image:linear-gradient(#060f21a6,#070e1a 95%),url(/harbor.webp);opacity:.62}
 #quickChat{display:none}
 .meta{color:var(--gold);font:700 21px var(--serif)}
 .clubTitle,.make,.roomRow,#tools,.rollBar,.offerLine{display:flex;align-items:center;gap:14px}
@@ -40,10 +39,9 @@ body[data-game=voyage]:before{background-image:linear-gradient(#060f21a6,#070e1a
 #guideBody .deck{flex-wrap:wrap}
 #guideBody .card{width:24%}
 #guideBody .card b{font-size:15px}
-body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clamp(470px,73vh,740px)}
 .seaBanner{flex-direction:column;align-items:flex-start;justify-content:flex-end;min-height:180px;margin-bottom:16px}
 .seaBanner h2{font-size:30px}
-.captains,.supply,.contracts,.provide{display:grid;gap:8px}
+.captains,.provide{display:grid;gap:8px}
 .captains{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
 .captain{display:flex;align-items:center;gap:6px;padding:9px;border-radius:10px;border:1px solid var(--line);background:#132339;font-size:14px}
 .captain.active{border-color:#ffd695;background:#352f2b}
@@ -53,31 +51,15 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
 .emblem{width:26px;height:auto;fill:currentColor;stroke:#10202e;stroke-width:1.5px;filter:drop-shadow(0 1px 1px #0008)}
 .rollBar>div:first-child{margin-right:auto}
 .rollBar h2{font-size:22px}
-.supply,.provide{grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 10px}
-.supply span,.provide>div,.contract{border:1px solid var(--line);border-radius:10px;background:#13253b;min-width:0}
-.supply span{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;padding:7px 2px}
+.provide{margin:18px 0 10px}
+.provide>div{border:1px solid var(--line);border-radius:10px;background:#13253b;min-width:0}
 .goodArt{width:26px;height:26px;filter:drop-shadow(0 2px 2px #0004)}
-.supply b{color:var(--gold);font-size:19px}
-.harvest,.lastEvent{font-size:14px;text-align:center;color:#a0e6d8}
-.lastEvent{color:#bbcee2;font-size:13px}
-.how{text-align:center;margin:8px auto}
+.harvest{font-size:14px;text-align:center;color:#a0e6d8}
 .dock,#deal{background:#132941;border:1px solid #d3ab72;border-radius:12px;padding:16px;margin:12px 0}
 .dock button{margin:5px}
 .dock>button:first-child{float:right}
 .pickGood{background:#1c3854;padding:5px 9px;font-size:14px;border-radius:6px}
 .pickGood.selected{background:var(--gold);color:var(--ink)}
-.contracts{grid-template-columns:repeat(3,minmax(0,1fr))}
-.contracts:has(:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
-.contract{padding:12px;font-size:14px}
-.contract strong{float:right}
-.contract div{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}
-.contract span{display:flex;align-items:center}
-.contract .short{color:#ff9e95}
-.contract button{width:100%}
-.contract button:enabled{color:var(--gold);background:#e5aa4414;border-color:#bd9c64}
-#journal{margin:22px 0 12px;font-size:14px;color:var(--muted)}
-#journal summary{cursor:pointer}
-#journal p{font-size:13px;margin:5px 0}
 #deal{scroll-margin:18px;background:linear-gradient(145deg,#193848,#141f35)}
 #deal h2{font-size:21px}
 #deal p{margin-bottom:9px;color:#ffe3ac}
@@ -92,11 +74,6 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
  .make{gap:8px;padding:12px}
 }
 @media(max-width:860px){
- body[data-game=voyage] main{padding-bottom:60px}
- body[data-game=voyage] #quickChat{display:flex;position:fixed;bottom:14px;right:4%;z-index:8;min-height:42px;padding:7px 14px;border-radius:24px;box-shadow:0 4px 16px #020716af;font-size:14px}
- #quickChat.unread:before{position:absolute;content:"";right:0;top:0;background:#f77453;border:2px solid #fff2c7;border-radius:50%;width:10px;height:10px}
- body[data-game=voyage] .chat{display:none;position:fixed;inset:auto 4% 66px;z-index:7;height:min(52dvh,410px);background:#0d1b30;box-shadow:0 0 40px #020919ac}
- body[data-game=voyage].showChat .chat{display:flex}
  .choices{gap:12px}
  .make{display:grid;grid-template-columns:1fr 1fr}
  .make label:first-child,.make label:nth-child(2){min-width:0}
@@ -119,28 +96,18 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
  .roomRow .thumb{display:none}
  .roomRow small{font-size:11px}
  .roomRow button{min-width:60px}
- .supply,.provide,.contracts{gap:4px}
- .supply span{gap:3px;font-size:12px;flex-wrap:wrap}
- .supply b{font-size:16px}
+ .provide{gap:4px}
  .goodArt{width:19px;height:19px}
  .rollBar{gap:9px;flex-wrap:wrap}
  .rollBar h2{font-size:17px}
  .rollBar small{font-size:11px}
  .rollBar .gold{padding:5px 9px;font-size:13px;min-height:38px}
 
-
  .captain{padding:6px;gap:3px;font-size:12px}
  .captain .emblem{width:20px}
  .captain button{font-size:11px;padding:6px 4px}
  .captain small{font-size:10px}
 
-
- .how{font-size:11px}
- .contract{padding:6px;font-size:12px;display:flex;flex-direction:column}
- .contract strong{float:none}
- .contract div{gap:3px}
- .contract button{margin-top:auto;font-size:11px;padding:6px 2px}
- .contract .goodArt{width:16px}
  .provide>div{padding:6px 1px;font-size:13px}
  .provide small{font-size:10px}
  .provide button{width:22px;font-size:16px}
@@ -153,21 +120,11 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
  .meta{font-size:14px}
  .meta svg,.provide>div>.goodArt{display:none}
  .clubTitle small{max-width:49%;text-align:right}
- .supply span .goodArt{width:15px}
  .roomRow{padding:10px 6px}
  .rollBar .gold{width:100%}
 }
 
-
-.queue{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px;margin:12px 0}
-.queue span{border-radius:7px;background:#14273b;padding:5px 9px;color:var(--flag);font-size:14px;position:relative}
-.queue span+span:before{content:"›";position:absolute;left:-10px;color:#7e91ad}
-.queue .now{background:var(--flag);color:#101a23;font-weight:800;box-shadow:inset 0 0 0 2px #fff8}
-.queue .done{opacity:.55}
-.queue .done:after{content:" ✓"}
-.isles{display:block;position:relative;width:100%;height:auto;stroke:none;border-radius:16px;
- background:radial-gradient(ellipse at center,#200f06c4 12%,#35180755 66%,#180a0377),repeating-linear-gradient(1deg,#f7cf8720 0 1px,transparent 2px 6px),repeating-linear-gradient(0deg,#5e331b 0,#935930 3px,#a56535 32px,#965634 65px,#724328 98px,#361b11 101px);
- box-shadow:inset 0 0 0 1px #cf9e67,inset 0 0 0 5px #24140f70,inset 0 0 40px #291508a1}
+.isles{display:block;position:relative;stroke:none}
 .isles text{font-family:system-ui;text-anchor:middle;fill:#213048;font-size:18px;font-weight:800}
 .isles .landName{font-size:14px;color:white;fill:white;paint-order:stroke;stroke:#0006;stroke-width:2px}
 .village,.emblem{pointer-events:none;filter:drop-shadow(0 2px 1px #0007)}
@@ -208,9 +165,6 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
 @media(max-width:700px){
  .dice{--size:30px;gap:6px}
  .sumPill{font-size:18px}
- .queue{gap:5px 10px}
- .queue span{font-size:12px;padding:4px}
- .queue span+span:before{left:-7px}
  .buildLine{font-size:13px;gap:5px;min-height:34px}
  .buildLine span{margin:auto}
  .buildLine .subtle,.buildLine .gold{font-size:12px;padding-inline:7px}
@@ -221,7 +175,6 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
 .isles .landName{stroke:#040916cc;stroke-width:3;letter-spacing:.04em}
 .isles .tile:has([role=button]:is(:hover,:focus-visible)) .rimLine{stroke:#affff1;stroke-width:4}
 .isles .tile:has([role=button]:is(:hover,:focus-visible)) .tileNum circle{fill:#bbfff2;stroke:#104036}
-.isles .blocked .landName{fill:#ffe4dd;font-size:13px}
 .isles .blocked .plate{filter:drop-shadow(0 0 4px #ff6958)}
 .isles .targeted .plate{filter:drop-shadow(0 0 5px #80ffe3)}
 .raidBox{padding:14px;margin-top:12px;text-align:center;border:1px solid #a85d55;border-radius:12px;background:linear-gradient(140deg,#392137,#161e32);color:#ffe1c8;font-size:15px}
@@ -231,12 +184,6 @@ body[data-game=voyage] .chat{top:16px;max-height:calc(100dvh - 32px);height:clam
 .chosenOwner{border:1px solid #9ce4cd;border-radius:8px;background:#194c50;color:#beffe8;padding:6px 12px;font-size:14px}
 /* 해안 지도와 항구 */
 svg.symbols{display:block!important;position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
-body[data-game=voyage] :is(main,header){width:min(94%,1240px)}
-.mapFrame{width:100%;max-width:100%;overflow-x:auto;border-radius:16px;scrollbar-color:#42657e #101e32}
-.mapFrame .isles{width:100%;margin:0}
-.mapFrame.zoomed .isles{width:max(132%,770px)}
-.mapLegend{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:7px 0;color:#b4c9de;font-size:13px}
-.mapLegend button{padding:5px 9px;font-size:13px;flex:none}
 .isles .pier{--rim:#ffdfa2;--port:#163651}
 .isles .pier.owned{--rim:#99f9d5;--port:#15554c}
 .isles .pier:has([role=button]:hover){--port:#227569}
@@ -266,9 +213,6 @@ body[data-game=voyage] :is(main,header){width:min(94%,1240px)}
 .discardBox>.rollBar>strong{white-space:nowrap}
 @media(max-width:700px){
  .captain .emblem{width:29px}
- .mapFrame{width:calc(100% + 18px);max-width:none;margin-inline:-9px}
- .mapLegend{font-size:11px}
- .mapLegend button{font-size:12px}
  .discardBox{padding:10px}
  .discardBox .provide button{min-height:32px;width:25px}
  .discardBox h2{font-size:17px}

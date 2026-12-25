@@ -1,7 +1,7 @@
 const {randomInt,randomUUID}=require('node:crypto')
 const places=['종탑','부두','숲길']
 const steps=['확인','장소','늑대','탐정','예언자','하수인','말썽쟁이']
-const targetCounts={'늑대':0,'탐정':1,'예언자':1,'하수인':0,'말썽쟁이':2}
+const signalRoles=['늑대','하수인']
 function createWolf(){
 let players=[],chat=[],center=[],phase='대기',end=0,round=0,step=0
 let outcome,nightActions=[],hunt=false
@@ -19,7 +19,7 @@ function say({id,name,color},msg){
  if(chat.length>120)chat.shift()
 }
 function clearPlayer(p){
- Object.assign(p,{initial:null,role:null,note:'',path:null,vote:null,dead:false,opened:false,ready:false,acted:false,clue:null,vision:null})
+ Object.assign(p,{initial:null,role:null,note:'',path:null,vote:null,dead:false,opened:false,ready:false,acted:false,vision:[]})
 }
 function lobby(){
  phase='대기';end=0;step=0;outcome=undefined;nightActions=[];center=[]
@@ -40,27 +40,16 @@ function deal(){
  round++;chat=[];phase='밤';step=0;nightActions=[];outcome=undefined
  const jobs=deck(players.length)
  const draw=()=>jobs.splice(randomInt(jobs.length),1)[0]
- // 시작 늑대 한 자리는 반드시 참가자에게 배정한다.
- const first=players[randomInt(players.length)]
- jobs.shift()
+ // 참가자와 중앙 세 자리에 같은 더미에서 순서대로 배정한다.
  for(const p of players){
   clearPlayer(p)
-  p.initial=p.role=p===first?'늑대':draw()
+  p.initial=p.role=draw()
  }
- center=places.map((name,i)=>{
+ center=Array.from({length:3},(_,i)=>{
   const role=draw()
-  return {id:'c'+i,name,role,initial:role}
+  return {id:'c'+i,name:'중앙 '+(i+1)+'번',role,initial:role}
  })
  beginTurn()
-}
-function collectClues(){
- for(const p of players)p.path??=randomInt(places.length)
- for(const p of players){
-  if(!players.some(q=>p!==q&&p.path===q.path)){
-   const c=center[p.path]
-   p.clue={id:c.id,role:c.initial}
-  }
- }
 }
 function dawn(){
  if(hunt){
@@ -95,9 +84,10 @@ function swap(a,b){
 function resolveAbility(actor,targets){
  const action={actor:actor.id,job:actor.initial}
  actor.acted=true
- if(!targetCounts[actor.initial]){
+ if(signalRoles.includes(actor.initial)){
   action.confirmed=!!targets
-  actor.note=targets?'늑대 신호를 확인했습니다.':'신호 확인 시간이 끝났습니다.'
+  actor.note=!targets?'신호 확인 시간이 끝났습니다.':
+   actor.initial==='하수인'&&!wolves().length?'시작 늑대가 참가자 중에 없었습니다.':'늑대 신호를 확인했습니다.'
  }else if(!targets?.length){
   action.skipped=targets?'skip':'timeout'
   actor.note=targets?'능력을 생략했습니다.':'능력 사용 시간이 끝났습니다.'
@@ -107,8 +97,9 @@ function resolveAbility(actor,targets){
    action.target=a.id
    actor.note=a.name+' 님의 행선지 · '+places[a.path]
   }else if(actor.initial==='예언자'){
-   action.seen=actor.vision={id:a.id,role:a.initial}
-   actor.note=a.name+' 시작 카드 · '+a.initial
+   // 말썽쟁이가 나중에 바꿔도 조사 시점의 역할을 기록한다.
+   action.seen=actor.vision=targets.map(id=>({id,role:card(id).initial}))
+   actor.note=actor.vision.map(c=>card(c.id).name+' · '+c.role).join(' / ')
   }else if(actor.initial==='말썽쟁이'){
    action.changes=swap(a,b)
    actor.note=a.name+' ↔ '+b.name+' 교환 완료'
@@ -118,7 +109,7 @@ function resolveAbility(actor,targets){
 }
 function advance(){
  if(phase==='밤'){
-  if(job()==='장소')collectClues()
+  if(job()==='장소')for(const p of players)p.path??=randomInt(places.length)
   if(step>=2){
    const actors=players.filter(p=>p.initial===job())
    if(!actors.length)nightActions.push({job:job(),reserve:true})
@@ -141,27 +132,29 @@ function tick(){
   if(i>0)players.unshift(...players.splice(i,1))
  }
 }
-function allowed(me,id){
- if(id===me.id)return false
- const c=center.find(c=>c.id===id)
- if(c)return job()==='예언자'||(job()==='말썽쟁이'&&c===center[me.path])
- return players.some(p=>p.id===id)
+function validTargets(me,turn,ids){
+ if(!Array.isArray(ids)||ids.length>2||new Set(ids).size!==ids.length)return false
+ if(!ids.length)return true // 신호 확인 또는 능력 생략
+ if(ids.some(id=>me.id===id||!card(id)))return false
+ const middle=ids.filter(id=>center.some(c=>c.id===id)).length
+ if(turn==='탐정')return ids.length===1&&middle===0
+ if(turn==='예언자')return ids.length===1&&middle===0||ids.length===2&&middle===2
+ if(turn==='말썽쟁이')return ids.length===2&&middle<=1
+ return false
 }
 function useAbility(me,turn,v){
- if(phase!=='밤'||turn!==job()||me.initial!==turn||me.acted||!Object.hasOwn(targetCounts,turn))throw '현재 행동할 수 없습니다.'
- const limit=targetCounts[turn]
- if(!Array.isArray(v)||(v.length&&v.length!==limit)||new Set(v).size!==v.length||
-    v.some(id=>!allowed(me,id)))throw '대상을 다시 선택하세요.'
+ if(phase!=='밤'||step<2||turn!==job()||me.initial!==turn||me.acted)throw '현재 행동할 수 없습니다.'
+ if(!validTargets(me,turn,v))throw '대상을 다시 선택하세요.'
  resolveAbility(me,v)
  if(players.every(p=>p.initial!==turn||p.acted))advance()
 }
 function view(me){
  const reveal=phase==='결과',night=phase==='밤'
  const mine=night&&(step===0?!me.ready:step===1?me.path==null:me.initial===job()&&!me.acted)
- const signals=mine&&['늑대','하수인'].includes(job())?wolves().filter(p=>p!==me).map(p=>p.id):undefined
+ const signals=mine&&signalRoles.includes(job())?wolves().filter(p=>p!==me).map(p=>p.id):undefined
  return {key:me.key,id:me.id,host:me===players[0],phase,round,left:Math.max(0,Math.ceil((end-Date.now())/1000)),
   chat,hunt,deck:deck(Math.max(players.length,3)),outcome:reveal?outcome:undefined,
-  note:me.note,path:me.path,vote:me.vote,clue:me.clue,seen:me.vision,
+  note:me.note,path:me.path,vote:me.vote,seen:me.vision,
   turn:night?{steps,step,signals,seconds:turnSeconds(),mine}:undefined,
   center:center.map(c=>({id:c.id,name:c.name,...(reveal?{role:c.role,initial:c.initial}:{})})),
   players:players.map(p=>({name:p.name,id:p.id,dead:p.dead,offline:Date.now()-p.seen>7000,

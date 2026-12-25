@@ -1,5 +1,5 @@
 const club=(()=>{
- const names={voyage:'별빛 항로',wolf:'늑대의 흔적'}
+ const names={snake:'무지개 뱀',bid:'눈치게임',voyage:'빌리지워',wolf:'늑대의 흔적'}
  const url=new URL(location.href)
  let room=url.searchParams.get('room')||'',game='voyage',signature=''
  const el=id=>document.getElementById(id)
@@ -40,7 +40,7 @@ const club=(()=>{
   return `<div class="roomRow"><span class="thumb ${row.game}"></span>
    <div><small>${names[row.game]} · #${row.room}</small><b>${esc(row.title)}</b></div>
    <span>${row.count} / ${max}명</span>
-   <button class="subtle" data-enter="${row.room}" ${open?'':'disabled'}>${open?'입장':row.phase==='대기'?'정원 마감':'진행 중'}</button></div>`
+   <button class="subtle" data-enter="${row.room}" data-kind="${row.game}" ${open?'':'disabled'}>${open?'입장':row.phase==='대기'?'정원 마감':'진행 중'}</button></div>`
  }
  function home(d){
   const rows=d.rooms||[]
@@ -65,7 +65,7 @@ const club=(()=>{
   if(!d.key)return
   setRoom(d.room)
   document.querySelector('.brand').innerHTML=icon('moon')+names[d.game]
-  el('chatTitle').textContent=d.game==='voyage'?'항구 채팅':'마을 채팅'
+  el('chatTitle').textContent=cardTableGame.handles(d.game)?'테이블 채팅':'마을 채팅'
   el('tools').innerHTML=`<b>${esc(d.title)} <small>#${d.room}</small></b><input id="inviteLink" aria-label="초대 링크" readonly hidden>
   <button id="copyRoom" class="subtle">초대 링크 복사</button>`
   el('inviteLink').value=location.href

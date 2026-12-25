@@ -1,7 +1,13 @@
 const http=require('node:http'), {randomInt}=require('node:crypto')
 const {readFileSync}=require('node:fs')
 const files=new Map([
- ['/terrain.webp','terrain.webp'],
+ ['/club-cards.webp','club-cards.webp'],['/card-table.css','card-table.css'],['/card-table.js','card-table.js'],
+ ['/moon-cards.webp','moon-cards.webp'],['/wolf-table.css','wolf-table.css'],
+ ['/development.webp','development.webp'],['/bandit.webp','bandit.webp'],
+ ['/dice-roll.mp3','dice-roll.mp3'],['/village-war.mp3','village-war.mp3'],
+ ['/rewards.js','rewards.js'],
+ ['/build-bridge.mp3','build-bridge.mp3'],['/build-village.mp3','build-village.mp3'],['/build-city.mp3','build-city.mp3'],
+ ['/resources.webp','resources.webp'],['/village-war.css','village-war.css'],
  ['/islands.webp','islands.webp'],
  ['/villages.webp','villages.webp'],
  ['/', 'index.html'],['/game.css','game.css'],['/game.js','game.js'],
@@ -9,9 +15,10 @@ const files=new Map([
  ['/village.webp','village.webp'],['/roles.webp','roles.webp'],['/places.webp','places.webp'],
  ['/detective.webp','detective.webp'],['/minion.webp','minion.webp']
 ])
-const types={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',webp:'image/webp'}
+const types={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',webp:'image/webp',mp3:'audio/mpeg'}
 
-const games={wolf:require('./wolf'),voyage:require('./voyage-server')}
+const {createRoom}=require('./card-room')
+const games={snake:()=>createRoom('snake'),bid:()=>createRoom('bid'),wolf:require('./wolf'),voyage:require('./voyage-server')}
 const rooms=new Map()
 function list(){
  const open=[]
@@ -53,7 +60,7 @@ const server=http.createServer(async(req,res)=>{
   try{
    const contents=readFileSync(__dirname+'/'+file)
    res.setHeader('Content-Type',types[ext])
-   if(ext==='webp')res.setHeader('Cache-Control','public, max-age=86400')
+   if(ext==='webp'||ext==='mp3')res.setHeader('Cache-Control','public, max-age=86400')
    return res.end(contents)
   }catch{res.writeHead(404);return res.end()}
  }

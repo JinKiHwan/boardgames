@@ -381,8 +381,6 @@ body:has(dialog[open]){overflow:hidden}
 .myCards>div{width:31%;text-align:center;color:var(--gold);font-size:14px}
 .myCards .portrait{border-radius:10px;margin-bottom:6px}
 .myCards b{font-size:15px}
-.notebook{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
-.notebook summary{cursor:pointer;color:#c6d7eb;font-size:14px}
 #board .nightSteps{gap:4px}
 .nightSteps .complete svg{display:none}
 #board .turnInfo{margin-bottom:8px}

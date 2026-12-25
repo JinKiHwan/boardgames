@@ -1,0 +1,366 @@
+/* 빌리지워 전용 탁자 */
+body[data-game=voyage]{
+ --head:clamp(46px,6.6dvh,76px);
+ --gutter:clamp(10px,1.35vw,36px);
+ --rail:clamp(211px,18.6vw,400px);
+ --glass:linear-gradient(130deg,#182e45ea,#0e192bea);
+ --unit:clamp(12px,min(1.06vw,1.92dvh),21px);
+ background:#081628;
+}
+body[data-game=voyage]:before{
+ background:radial-gradient(ellipse at 50% 35%,#19466122 20%,#07101fdb 96%),linear-gradient(#07142773,#071427aa),url('/harbor.webp') center/cover;
+ opacity:1
+}
+body[data-game=voyage] :is(header,main){width:100%;padding:0 var(--gutter)}
+body[data-game=voyage] header{height:var(--head);background:#081325b8;border-bottom:1px solid var(--line)}
+body[data-game=voyage] .brand{font-size:clamp(19px,1.68vw,32px);color:#ffe1a5;letter-spacing:.05em}
+body[data-game=voyage] #tools{position:absolute;inset:0 32% auto 25%;height:var(--head);margin:0;justify-content:center;flex-wrap:nowrap}
+body[data-game=voyage] #tools b{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--unit)}
+body[data-game=voyage] #tools button{flex:none;font-size:.88em;padding:5px 9px}
+body[data-game=voyage] .table{display:block;padding:0}
+body[data-game=voyage][data-phase=대기] #board{max-width:850px;margin:4vh auto 80px}
+#targetScore{font:inherit;padding:5px 12px;border-radius:6px;background:#0b1828;color:var(--gold)}
+body[data-game=voyage] #quickChat{
+ display:flex;position:fixed;inset:auto auto var(--gutter) var(--gutter);z-index:8;gap:10px;min-height:0;
+ width:var(--rail);height:clamp(38px,5.8dvh,62px);padding:0;background:#132a40;color:#ffdf9c;
+ border-radius:12px;border:1px solid #e8c78e99;font-size:var(--unit)
+}
+#quickChat:after{content:"⌃";margin-left:10%;font-size:1.3em;transform:translateY(12%)}
+.showChat #quickChat:after{transform:rotate(180deg) translateY(8%)}
+#quickChat.unread:before{position:absolute;content:"";right:8px;top:7px;background:#f77453;border:1px solid #fff2c7;border-radius:50%;width:10px;height:10px}
+body[data-game=voyage] .chat{
+ display:flex;position:fixed;inset:auto auto calc(var(--gutter) + clamp(45px,7dvh,74px)) var(--gutter);
+ z-index:7;width:min(405px,93vw);height:min(62dvh,600px);background:#0c192bf7;
+ box-shadow:0 0 40px #020919ac;transform:translateY(35%);opacity:0;visibility:hidden;
+ transition:transform .24s ease,opacity .2s,visibility .24s
+}
+body[data-game=voyage].showChat .chat{visibility:visible;opacity:1;transform:none}
+body[data-game=voyage]:not([data-phase=대기]) #board{background:none;box-shadow:none;border:none;padding:0}
+.warLayout{
+ display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);gap:.55vw;
+ height:calc(100dvh - var(--head));font-size:var(--unit);line-height:1.35
+}
+.warLayout aside{display:flex;flex-direction:column;gap:clamp(6px,1.3dvh,23px);padding:var(--gutter) 0;min-height:0}
+.warLayout aside.playerRail{padding-bottom:calc(var(--gutter) + clamp(46px,7dvh,80px))}
+.warLayout h3{margin:0;font-size:1.2em;color:#ffdfac;justify-content:space-between}
+.warLayout small{font-size:.91em}
+.warLayout :is(.subtle,.gold,.stop,.chosenOwner){font-size:1em;padding:.55em .7em;min-height:0}
+.warLayout .gold{width:100%}
+.warLayout .captains{display:flex;flex-direction:column;gap:.65dvh;margin:0}
+.warLayout .captain{
+ border-radius:11px;display:grid;grid-template-columns:auto 1fr auto;padding:.6em .72em;gap:.12em .5em;
+ border:1px solid #8eb4d238;border-left:3px solid var(--flag);background:var(--glass);font-size:1em
+}
+.warLayout .captain.active{border-color:var(--flag);box-shadow:0 0 14px color-mix(in srgb,var(--flag) 21%,transparent)}
+.captain b{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--flag,#fff)}
+.warLayout .emblem{width:2.55em}
+.warLayout .captain strong{font-size:1.18em}
+.captain .badges{display:flex;align-items:center;gap:.6em;grid-column:1/-1;font-size:.9em}
+.captain .badges:empty{display:none}
+.badges .subtle{margin-left:auto;padding:.15em .65em}
+.backs,.knights{display:flex;align-items:center;padding-left:5px;white-space:nowrap}
+.backs i,.knights i,.deckBack{
+ display:inline-grid;place-items:center;width:1.15em;height:1.52em;margin-left:-5px;border:1px solid #ffdb94;
+ background:repeating-linear-gradient(45deg,#355891 0 1.5px,#1a3363 2px 4px);border-radius:3px;box-shadow:1px 1px 2px #0007
+}
+.knights i{background:#ffe2a3;color:#362215;font:700 1em Georgia}
+.badges i:last-child{margin-right:.38em}
+.honors{display:grid;gap:.55em}
+.honors>div{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 .6em;padding:.52em .72em;border:1px solid #dcba783f;border-radius:10px;background:linear-gradient(115deg,#4b392a90,#10182bd6)}
+.honors svg{grid-row:span 2;font-size:1.28em;color:#dfb777}
+.honors small{grid-column:2/-1;color:var(--flag);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eventBox{margin-top:auto;min-height:0}
+.eventBox p{color:#d1ddeb;font-size:.93em;line-height:1.45;margin:.55em 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.eventBox .subtle{border:0;color:var(--gold);padding:0}
+.playerFooter{margin-top:auto;display:flex;align-items:flex-start;justify-content:space-between;gap:.2em;flex-wrap:wrap}
+.playerFooter .stop{margin:0;font-size:.9em}
+.playerFooter .eventBox{flex:1 0 100%}
+.warLayout:has(.captain:nth-child(5)) .eventBox{flex-basis:auto}
+.warLayout:has(.captain:nth-child(5)) .honors>div{padding:.18em .46em}
+.warLayout:has(.captain:nth-child(5)) .playerRail .captain{padding-block:.24em}
+.warLayout .playerFooter .gold{font-size:.89em;padding:.4em}
+.warLayout .badges .revealed{color:#ffe197}
+.warLayout .badges .revealed:before{content:'';display:inline-block;width:1.2em;height:1.5em;vertical-align:middle;margin-right:4px;background:url(/resources.webp) 100% 100%/300% 200%;border:1px solid #f4cb8a;border-radius:3px}
+.warLayout:has(.captain:nth-child(5)) .captain{padding:.36em .55em}
+.warLayout:has(.captain:nth-child(5)) .eventBox p{display:none}
+.warLayout:has(.captain:nth-child(5)) .playerRail{gap:.75dvh}
+.island{position:relative;min-width:0;min-height:0;overflow:clip}
+.island .mapFrame{position:absolute;inset:0 0 15%;width:100%;height:auto;margin:0;overflow:visible}
+.island .mapFrame .isles{height:100%;width:100%;margin:0;filter:drop-shadow(0 14px 15px #02071299)}
+.island .isles .landName{font:800 15px system-ui}
+.island .isles .tileNum text{font-size:23px}
+.island .isles .junction:hover circle,.island .isles .junction:focus-visible circle{fill:#74451a}
+.hand{position:absolute;bottom:0;left:0;width:100%;height:18%;display:flex;align-items:flex-end;justify-content:center;isolation:isolate;pointer-events:none}
+.resource{
+ position:relative;display:flex;align-items:flex-end;justify-content:center;flex:none;
+ width:min(17%,15.2dvh);height:96%;margin:0 -1.15%;background:#1f2936;border-radius:10% 10% 6% 6%;
+ border:2px solid #f5d69a;box-shadow:0 5px 18px #010816,0 0 0 2px #493221,inset 0 0 0 3px #5b351e;
+ transform-origin:bottom;transform:translateY(calc(var(--lift) - 5%)) rotate(var(--tilt));
+ transition:transform .2s ease;pointer-events:auto
+}
+.resource:before,.goodArt{background:url('/resources.webp') var(--x) var(--y)/300% 200%}
+.resource:before{content:"";position:absolute;inset:4px;border-radius:8%;box-shadow:inset 0 -2.7em 1.5em -1.1em #070e1afa,inset 0 0 10px #130d0aa1}
+.resource b{position:absolute;top:5%;left:5%;border:1.5px solid #ffdf9e;background:#091627eb;color:#fff3d4;font:700 1.6em/1.38 Georgia;min-width:1.38em;border-radius:50%;text-align:center}
+.resource span{font-size:1.12em;color:#fff3cf;text-shadow:0 2px 3px #000;position:relative;font-weight:800;margin-bottom:21%}
+.resource:hover{transform:translateY(-18%) scale(1.1);z-index:1}
+body[data-game=voyage]:not([data-phase=대기]){overflow:clip}
+.growthRail .turnBox,.growth,.extras{display:flex;flex-direction:column;gap:.6em}
+.turnBox,.growth{background:var(--glass);border:1px solid #99b5d243;border-radius:14px;padding:1em;box-shadow:0 6px 18px #06102648}
+.turnBox{text-align:center;align-items:center}
+.turnBox h2{font-size:1.55em;justify-content:center}
+.turnBox .dice{--size:clamp(25px,4.45dvh,52px);margin:.22em 0}
+.turnBox .sumPill{font-size:1.55em}
+.turnBox .harvest{font-size:.95em}
+.buildLine,.raidBox{width:100%;margin:0;font-size:1em}
+.buildLine span{flex-basis:100%;margin:0}
+.buildLine button{flex:1;white-space:nowrap}
+.raidBox{padding:.44em}
+.raidBox small{font-size:.86em}
+.raidPicks{gap:.25em;margin:.5em 0}
+.raidPicks button{font-size:.9em!important;padding:.2em .4em!important}
+.growth{flex:1;min-height:0}
+.recipe{display:grid;grid-template-columns:1fr auto;flex:1;border-top:1px solid var(--line);padding:.44em .2em 0;gap:.25em;text-align:left;align-content:center}
+.recipe b{font-size:1.06em;color:#ffedcb}
+.recipe:disabled{opacity:1;cursor:default}
+.recipe:enabled{background:linear-gradient(90deg,#29565599,transparent);border-color:#76e3cf;cursor:pointer}
+.recipe:enabled b:after{content:' ›';color:#88f4d6}
+.recipe:enabled:hover,.recipe.selected{background:#316461}
+.cost{grid-column:1/-1;display:flex;gap:.4em .65em;flex-wrap:wrap;font-size:.9em;color:#e3edf8}
+.cost>span{display:flex;align-items:center;gap:.18em}
+.cost .lack{color:#ffac95}
+.goodArt{display:inline-block;width:1.6em;height:1.6em;border:1px solid #f5d5989c;border-radius:50%;vertical-align:middle}
+.extras{margin-top:auto}
+.extras button{background:var(--glass)}
+.vault{font-size:1em;border:1px solid #e6c58085;color:#ffdfa5;padding:.7em;border-radius:10px}
+.vault:hover,.extras .subtle:enabled:hover{background:#203852}
+.deckBack{width:1.55em;height:2em;transform:rotate(-9deg)}
+.curtain{position:fixed;inset:0;z-index:6;background:#020b19ad;display:grid;place-items:center}
+.curtain>section{width:min(94%,650px);max-height:90dvh;overflow:auto;box-shadow:0 16px 64px #0007}
+.curtain :is(.discardBox,.dock,#deal,.abilityBox){margin:0}
+.abilityBox{background:#11243a;border:1px solid #d3ab72;border-radius:12px;padding:20px}
+.abilityBox>button:first-child{float:right}
+.abilityBox h2{font-size:21px}
+.ability{display:grid;width:100%;grid-template-columns:1fr auto;text-align:left;gap:4px;padding:12px 0;border-top:1px solid var(--line)}
+.ability small{grid-column:1/-1;grid-row:2}
+.ability:enabled:hover{background:#21354a}
+.ability:disabled{opacity:.8}
+.pickResources{display:flex;flex-wrap:wrap;gap:5px}
+.provide{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(min-width:961px) and (max-height:770px){
+ .warLayout aside{gap:7px;padding-top:10px}
+ .turnBox,.growth{padding:.7em}
+ .turnBox,.growthRail .turnBox,.growth,.extras{gap:.4em}
+ .warLayout .recipe{padding-top:.22em}
+ .warLayout .captain{padding:.4em .5em}
+ .warLayout:has(.captain:nth-child(5)) .captain{padding:.25em .4em}
+ .warLayout:has(.captain:nth-child(5)) .captains{gap:3px}
+}
+@media(min-width:961px) and (max-height:660px){
+ .warLayout .dice{--size:22px}
+ .warLayout aside{gap:4px}
+ .turnBox,.growth{padding:.42em}
+ .warLayout .eventBox p{display:none}
+ .warLayout .cost{gap:2px}
+ .warLayout .cost .goodArt{display:none}
+}
+@media(max-width:960px),(max-height:555px){
+ body[data-game=voyage]:not([data-phase=대기]){overflow:auto}
+ body[data-game=voyage] #tools{position:static;height:auto;padding:8px 0}
+ body[data-game=voyage] #quickChat{width:106px}
+ .warLayout{height:auto;grid-template-columns:minmax(0,1fr) minmax(194px,27%);gap:9px;padding-bottom:62px;font-size:14px}
+ .island{grid-column:1;height:clamp(420px,66vw,76dvh);grid-row:1;overflow:clip}
+ .warLayout .growthRail{grid-column:2;grid-row:1/3}
+ .warLayout aside.playerRail{grid-column:1;grid-row:2;padding-bottom:0}
+ .warLayout .captains,.honors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .warLayout .captain{font-size:12px;padding:5px}
+ .recipe{min-height:56px}
+ .resource{width:min(18%,12dvh)}
+ .growth{flex:auto}
+ .playerRail .stop{margin-left:auto}
+}
+@media(max-width:700px){
+ .warLayout{display:flex;flex-direction:column;gap:5px}
+ .warLayout aside{display:contents}
+ .island{height:91vw;order:1}
+ .turnBox{order:2;gap:7px!important;padding:10px;display:flex!important;flex-flow:row wrap;justify-content:center}
+ .turnBox h2{font-size:16px}
+ .turnBox .harvest{font-size:12px}
+ .turnBox .dice{--size:24px}
+ .extras{order:3;display:grid!important;grid-template-columns:auto 1fr}
+ .growth{order:4;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+ .growth h3{grid-column:1/-1}
+ .playerRail>*{order:5}
+ .resource{width:18%;font-size:11px}
+ .captain .emblem{width:23px}
+ .cost .goodArt{display:none}
+ .provide button{width:17px}
+ .provide>div>div{gap:0}
+ .curtain .provide{display:flex;flex-wrap:wrap;justify-content:center}
+ .curtain .provide>div{width:31%}
+}
+@media(prefers-reduced-motion:reduce){
+ .resource,body[data-game=voyage] .chat{transition:none}
+}
+/* 도둑을 옮길 때는 지도를 가리지 않고 차례 패널의 중복 안내를 접는다. */
+.turnBox:has(.raidBox) :is(.dice,.harvest,button[data-sea=finish],button[data-sea=roll]){display:none}
+.warLayout .raidBox{font-size:.94em;line-height:1.3}
+.raidBox .raidPicks button{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.warLayout .playerRail .eventBox button{padding:0}
+.warLayout .playerRail .stop{padding:0}
+.warLayout .growthRail .turnBox h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;width:100%}
+@media(min-width:961px) and (max-height:660px){
+ .warLayout:has(.captain:nth-child(5)) .honors{display:flex;gap:2px}
+ .warLayout:has(.captain:nth-child(5)) .honors>div{display:block;font-size:.92em;flex:1;text-align:center}
+ .warLayout:has(.captain:nth-child(5)) .honors svg{display:none}
+ .warLayout:has(.captain:nth-child(5)) .honors small{display:block}
+ .warLayout:has(.captain:nth-child(5)) .captain{padding:2px 5px;font-size:11px}
+}
+
+/* 빌리지워의 삽화와 게임 말 */
+#effects{display:none}
+body[data-game=voyage] #effects{display:inline-flex;font-size:23px;color:var(--gold);line-height:1}
+#effects[aria-pressed=false]{opacity:.5;text-decoration:line-through}
+.devArt,.backs i,.knights i,.deckBack,.newCard:after,.warLayout .badges .revealed:before{
+ background:url(/development.webp) var(--dx,33.33333%) var(--dy,100%)/400% 200%;
+}
+.devArt{display:block;aspect-ratio:2/3;border-radius:6%;box-shadow:0 0 0 1px #f1c373,0 3px 9px #02081577}
+.knights i{--dx:0%;--dy:0%}
+.warLayout .badges .revealed:before{--dx:0%}
+.honors .devArt{grid-row:span 2;width:2.6em}
+.honors>div{grid-template-columns:auto minmax(0,1fr) auto;padding:.4em .6em}
+.honors strong{color:#ffdd92}
+.honors .awarded{border-color:var(--flag);background:linear-gradient(105deg,color-mix(in srgb,var(--flag) 24%,#111f30),#111f30)}
+.honors .awarded small{font-size:1em;font-weight:800}
+.warLayout:has(.captain:nth-child(5)) .honors .devArt{width:1.94em}
+.isles .bandit{filter:brightness(1.35) drop-shadow(0 0 1.6px #ffe6a8) drop-shadow(1px 4px 2px #070814a6);pointer-events:none}
+.isles .harvesting,.isles .producing .sunRim{filter:drop-shadow(0 0 5px #ffcf2e)}
+.isles .producing .rimLine{stroke:#ffb818;stroke-width:6px}
+@media(prefers-reduced-motion:no-preference){
+ .isles .sunRim,.isles .harvesting{animation:goldLight .82s ease-in-out 3 alternate}
+ @keyframes goldLight{to{filter:drop-shadow(0 0 10px #ffea43) brightness(1.38)}}
+}
+.recipe{position:relative;justify-content:stretch}
+.recipe.selected{box-shadow:inset 0 0 0 2px #93ffe8,0 0 12px #68fae329;border-radius:7px;background:#245655;padding-inline:.5em}
+.recipe.selected small{color:#a1ffed;font-weight:800}
+.recipe.selected b:after{display:none}
+.built{position:absolute;inset:0;border-radius:6px;display:grid;place-items:center;color:#d1fff6;background:#154940f7;border:1px solid #96ffe4;font-size:1.14em;pointer-events:none}
+.resource.spending{border-color:#87ffe6;box-shadow:0 -3px 16px #7dfbe5;transform:translateY(calc(var(--lift) - 18%)) rotate(var(--tilt))}
+.spending em{position:absolute;right:6%;top:5%;border-radius:6px;color:#fff;background:#a03724;padding:.16em .42em;font:800 1.07em system-ui}
+.recipe[data-sea=buy]{grid-template-columns:minmax(0,1fr) auto auto;column-gap:.35em}
+.recipe[data-sea=buy] .cost{grid-column:1/3;gap:.36em}
+.recipe[data-sea=buy] small{color:#ffdc94}
+.drawPile{grid-area:1/3/3/4;margin:0 .3em .2em 0}
+.drawPile .devArt{width:2.22em;box-shadow:0 0 0 1px #ffe096,2px 2px #614721,3px 3px #eccf8c,4px 4px #614721,5px 5px #eccf8c,6px 7px 6px #090e1a}
+.drawPile.empty .devArt{opacity:.25;box-shadow:none}
+.ability{grid-template-columns:auto 1fr auto;gap:0 14px;padding:9px 6px}
+.ability .devArt{grid-row:1/3;width:clamp(40px,6.8dvh,73px)}
+.ability small{grid-column:2/-1;grid-row:2}
+.ability strong{color:#ffd687}
+.abilityBox>.devArt{width:min(24%,145px);margin:14px auto}
+.abilityBox:has(>.devArt) h3,.abilityBox:has(>.devArt) .pickResources{justify-content:center}
+.abilityBox:has(>.devArt) p{text-align:center}
+.tradeGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:5px 0 12px}
+.tradeGrid .pickGood{display:block;margin:0;padding:5px 4px;white-space:nowrap}
+.curtain :is(.tradeGrid,.provide) .goodArt{width:min(100%,10.8dvh);height:auto;aspect-ratio:1;border-radius:9px;display:block;margin:0 auto 6px}
+.provide small{display:block}
+.offerLine strong{display:flex;flex-wrap:wrap;gap:5px}
+.offerLine strong>span{background:#0617299c;border-radius:6px;display:inline-flex;gap:4px;padding:4px 7px;align-items:center}
+.offerLine+.offerLine strong{color:#8bf7cf}
+.offerLine .goodArt{width:2.2em;height:2.2em;border-radius:5px}
+@media(min-width:961px) and (max-height:660px){
+ .warLayout:has(.captain:nth-child(5)) .honors .devArt{display:none}
+ .drawPile .devArt{width:1.65em}
+}
+@media(max-width:600px){
+ .tradeGrid{gap:4px}
+ .tradeGrid .pickGood{font-size:11px}
+ .ability{gap:6px;font-size:13px}
+ .ability .devArt{width:40px}
+ .abilityBox{padding:10px}
+ .recipe[data-sea=buy] b{font-size:.94em}
+ .drawPile .devArt{width:1.5em}
+}
+.rewardLayer{
+ position:fixed;inset:0;z-index:15;display:grid;align-content:center;justify-items:center;gap:14px;
+ background:radial-gradient(ellipse at center,#031025b3 2%,transparent 53%);pointer-events:none;
+ font-size:clamp(14px,2.25dvh,27px)
+}
+.rewardLayer>strong{
+ background:linear-gradient(90deg,transparent,#0c1728f2 18% 82%,transparent);padding:.35em 3em;
+ color:#ffe6a3;font-size:1.26em;letter-spacing:.05em;text-shadow:0 2px 3px #030a1a
+}
+.rewardLayer>div{display:flex;gap:min(1.4vw,18px);perspective:950px}
+.rewardCard{width:min(17vw,16dvh);position:relative;transform-style:preserve-3d}
+.rewardCard .goodArt,.rewardCard .devArt,.newCard:after{
+ display:block;width:100%;height:auto;aspect-ratio:2/3;border:3px solid #ffe2a0;
+ border-radius:8%;box-shadow:0 0 0 2px #764119,0 10px 26px #000b,inset 0 -3em 2em -1em #03091a;backface-visibility:hidden
+}
+.rewardCard .goodArt{aspect-ratio:4/5}
+.rewardCard b{position:absolute;bottom:8%;width:100%;left:0;text-align:center;color:#fff1c7;text-shadow:0 2px 4px #000,0 0 6px #000;backface-visibility:hidden}
+.newCard{width:min(40vw,19dvh)}
+.newCard:after{content:"";position:absolute;box-sizing:border-box;inset:0;transform:rotateY(180deg);box-shadow:0 5px 18px #000b}
+
+
+/* 빌리지워의 채팅과 공개 기록은 같은 창을 사용한다. */
+#chatTabs{display:none}
+body[data-game=voyage] #chatPanel h2{display:none}
+body[data-game=voyage] #chatPanel{
+ width:min(350px,93vw);padding:12px;gap:4px;height:min(53dvh,550px);
+ background:linear-gradient(155deg,#10253afc,#0a1626fa);border-color:#c59b5d99
+}
+body[data-game=voyage] #chatTabs{
+ display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:3px;background:#071426;padding:4px;border-radius:10px
+}
+#chatTabs button{position:relative;padding:7px 3px;color:#aabfd6;font-size:14px;border:1px solid transparent;border-radius:7px}
+#chatTabs button:hover{color:white;background:#24364b}
+#chatTabs [aria-selected=true]{color:#ffdfa2;border-color:#f7c57788;background:linear-gradient(#59432f,#352a24)}
+#chatTabs.unread [data-feed=talk]:after{content:"";position:absolute;right:9%;top:18%;width:7px;height:7px;background:#ff8058;border-radius:50%}
+body[data-game=voyage] #log{gap:9px;padding:6px 3px;overflow-wrap:anywhere;overscroll-behavior:contain}
+body[data-game=voyage] #log>*{flex-shrink:0}
+body[data-game=voyage] #log .message.own{align-self:flex-end}
+body[data-game=voyage] #log .own b{text-align:right}
+body[data-game=voyage] #log .own span{border-radius:12px 2px 12px 12px}
+body[data-game=voyage] #log .message span{font-size:14px;padding:7px 10px}
+.logEntry{display:flex;gap:8px;align-items:baseline;color:#c6d6e5;font-size:13px;line-height:1.5}
+.logEntry small{flex:none;min-width:3.1em;text-align:center;color:#e9c581;background:#f2c47c14;border-radius:5px;font-size:12px}
+.rewardLayer.loss{background:radial-gradient(ellipse at center,#50131aa6,transparent 54%)}
+.rewardLayer.loss strong,.rewardLayer.loss b{color:#ffbeb0}
+.rewardLayer.loss .goodArt{border-color:#ff7254;box-shadow:0 0 24px #ef411f88,0 10px 26px #000b,inset 0 -3em 2em -1em #230409}
+@media(min-width:961px) and (min-height:556px){
+ body[data-game=voyage] #chatPanel{width:min(360px,var(--rail));padding:9px}
+ body[data-game=voyage].showChat .curtain{padding-left:calc(min(360px,var(--rail)) + var(--gutter))}
+}
+@media(max-width:960px),(max-height:555px){
+ body[data-game=voyage]:has(.curtain) #chatPanel{visibility:hidden;opacity:0}
+ body[data-game=voyage]:has(.curtain) #quickChat{display:none}
+}
+
+/* 건설 공지는 보드가 갱신되어도 유지하고 지도와 채팅을 가리지 않도록 입력을 통과시킨다. */
+.buildLayer{
+ position:fixed;inset:0;z-index:15;pointer-events:none;display:grid;place-items:center;
+ background:radial-gradient(ellipse closest-side,#04132be8 10%,#05132b99 60%,transparent 100%);
+ font-size:clamp(14px,min(1.5vw,2.65dvh),28px)
+}
+.buildSpot{display:grid;justify-items:center;position:relative;isolation:isolate;max-width:96vw;text-align:center}
+.buildModels{display:flex;position:relative;justify-content:center;align-items:center}
+.buildModels:before{
+ content:"";position:absolute;inset:-42% auto;width:min(63vw,48dvh);z-index:-1;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--flag) 58%,transparent),transparent),
+ repeating-conic-gradient(from 10deg,#fff4ad5c,transparent 7deg,transparent 15deg);
+ mask-image:radial-gradient(closest-side,#000 20%,transparent)
+}
+.buildToken{
+ width:min(39vw,24dvh,245px);height:auto;overflow:visible;
+ filter:drop-shadow(0 3px 1px #30180c) drop-shadow(0 0 10px #ffe49799)
+}
+.buildModels:has(:nth-child(2)) .buildToken{width:min(32vw,20dvh,207px)}
+.buildBanner{
+ position:relative;display:grid;justify-items:center;gap:.18em;
+ width:min(92vw,25em);padding:.63em 1.5em .72em;
+ background:linear-gradient(90deg,transparent,#0b192aec 9%,#132f47 50%,#0b192aec 91%,transparent);
+ border-block:2px solid;border-image:linear-gradient(90deg,transparent,#ba8746 15%,#ffe5a1 50%,#ba8746 85%,transparent) 1;
+ text-shadow:0 2px 5px #030919
+}
+.buildBanner b{max-width:100%;font-size:1.08em;color:var(--flag);line-height:1.3}
+.buildBanner b:before,.buildBanner b:after{content:"◆";font-size:.58em;margin:0 1.1em;vertical-align:middle}
+.buildBanner strong{font:800 1.58em/1.3 var(--serif);letter-spacing:.02em;color:#ffe2a1}

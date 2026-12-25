@@ -1,12 +1,10 @@
 const {randomInt,randomUUID}=require('node:crypto')
-const goods=['벼','강철','나무','직물']
-const orders=[
- ['등대 보수',[0,2,2,0],3],['구호품',[2,0,0,1],2],['새 돛',[0,0,1,2],2],
- ['항구 축제',[2,1,0,2],4],['조선소',[0,1,3,1],4],['개척단',[1,1,1,1],3],
- ['광부 식량',[2,1,0,0],2],['다리 건설',[1,2,2,0],4],['겨울 준비',[1,0,2,1],3],
- ['원정 장비',[0,2,0,1],2],['해안 시장',[1,1,0,2],3],['선단 보급',[2,2,1,0],4]
-].map(([name,cost,points],id)=>({name,cost,points,id}))
-const zero=()=>[0,0,0,0]
+const {goods,costs,deck,buildings,points,score}=require('./village-rules')
+const zero=()=>goods.map(()=>0)
+function pieces(){
+ return {receipts:[],stock:zero(),gain:zero(),villages:[],cities:[],bridges:[],cards:[],
+  knights:0,road:0,longest:false,army:false,score:0}
+}
 const total=a=>a.reduce((sum,n)=>sum+n,0)
 const index=(i,a)=>Number.isInteger(i)&&i>=0&&i<a.length
 const online=p=>Date.now()-p.seen<15000
@@ -57,22 +55,29 @@ function coastline(expanded){
 module.exports=function createVoyage(max=4){
  const expanded=max===6,grid=coastline(expanded)
  const {vertices,edges}=grid
- let players=[],round=0,phase='대기',turn=0,chat=[],log=[],tiles=[],jobs=[],draw=[],current
+ let players=[],round=0,phase='대기',turn=0,chat=[],log=[],tiles=[],draw=[],current,target=10
  const discards=new Map()
  let harborGoods=[]
  let blocked=null,raidPending=false,loot=null
- let dice=[],built=false,delivered=false,trade=null,winner=null,host
+ let production=null
+ let dice=[],played=false,free=0,knightRaid=false,trade=null,winner=null,host
  const player=id=>players.find(p=>p.id===id)
- function record(text){
-  log.unshift(text)
-  if(log.length>30)log.pop()
+ // 대화와 공개 행동을 같은 순번으로 정렬한다. 비공개 자원 이력은 따로 보관한다.
+ let sequence=0
+ function record(msg,construction){
+  log.unshift({seq:++sequence,msg,...construction,turn:phase==='배치'?0:turn})
+  if(log.length>120)log.pop()
+ }
+ function recordBuild(me,build,msg,site,link){
+  // 배치 직후에는 이미 다음 사람 차례이므로 확정 당시의 소유자와 위치를 남긴다.
+  record(me.name+' · '+msg,{build,builder:me.id,site,link})
  }
  function reset(){
-  discards.clear();harborGoods=[]
+  discards.clear();harborGoods=[];production=null
   blocked=null;raidPending=false;loot=null
-  phase='대기';trade=null;winner=null;current=null;tiles=[];jobs=[];log=[];turn=0;dice=[]
+  phase='대기';trade=null;winner=null;current=null;tiles=[];draw=[];played=false;free=0;knightRaid=false;log=[];turn=0;dice=[]
   players=players.filter(p=>Date.now()-p.seen<30000)
-  for(const p of players)Object.assign(p,{stock:zero(),villages:[],bridges:[],score:0,gain:zero()})
+  for(const p of players)Object.assign(p,pieces())
  }
  function tick(){
   if(phase==='대기')players=players.filter(p=>Date.now()-p.seen<30000)
@@ -87,22 +92,20 @@ module.exports=function createVoyage(max=4){
   reset()
   round++;turn=1;phase='배치';current=players[0]
   const size=grid.centers.length-1
-  harborGoods=shuffle([0,1,2,3])
-  const resources=shuffle([0,1,2,3])
-  tiles=shuffle(Array.from({length:size},(_,i)=>({good:resources[i%4]})))
+  harborGoods=shuffle(goods.map((_,i)=>i))
+  const resources=shuffle(goods.map((_,i)=>i))
+  tiles=shuffle(Array.from({length:size},(_,i)=>({good:resources[i%goods.length]})))
   tiles.splice(size/2,0,null)
-  draw=shuffle([...orders]);jobs=draw.splice(0,expanded?4:3)
-  for(const p of players)p.stock=[2,2,2,2]
-  built=delivered=false
+  draw=shuffle(deck())
   record('마을과 다리를 두 번씩 배치한 뒤 생산 번호가 공개됩니다.')
  }
  function harbors(me){
   if(!tiles.length)return []
-  const reached=new Set([...me.villages,...me.bridges.flatMap(id=>edges[id])])
+  const reached=new Set([...buildings(me),...me.bridges.flatMap(id=>edges[id])])
   // 좌우 항구는 전원이 한 차례씩 마칠 때마다 교환 품목을 바꾼다.
   const cycle=Math.floor((turn-1)/players.length)
   return grid.shore.map((pair,i)=>({
-   good:i<4?harborGoods[i]:phase==='배치'?null:harborGoods[(cycle+(i-4)*2)%4],
+   good:i<4?harborGoods[i]:phase==='배치'?null:harborGoods[(cycle+(i-4)*2)%goods.length],
    active:pair.some(n=>reached.has(n))
   }))
  }
@@ -110,11 +113,12 @@ module.exports=function createVoyage(max=4){
   return goods.map((_,i)=>ports.some(port=>port.active&&port.good===i)?2:4)
  }
  function choices(me){
-  if(me!==current||trade||discards.size||raidPending||!(phase==='배치'||(phase==='항해'&&!built&&dice.length)))return null
   const initial=phase==='배치'
-  const used=new Set(players.flatMap(p=>p.villages))
+  if(me!==current||trade||discards.size||raidPending||!(initial||phase==='항해'&&(dice.length||free)))return null
+  const used=new Set(players.flatMap(buildings))
   const links=new Set(players.flatMap(p=>p.bridges))
-  const connected=new Set([...me.villages,...me.bridges.flatMap(i=>edges[i])])
+  const connected=new Set(me.bridges.flatMap(i=>edges[i]).filter(id=>!used.has(id)))
+  for(const node of buildings(me))connected.add(node)
   const open=edges.map((e,i)=>i).filter(i=>!links.has(i)&&(initial||edges[i].some(id=>connected.has(id))))
   // 마을이 있는 꼭짓점과 그곳에서 변 하나로 닿는 이웃을 제외한다.
   const forbidden=new Set(used)
@@ -124,13 +128,25 @@ module.exports=function createVoyage(max=4){
   }
   const nodes=vertices.map((v,i)=>i).filter(i=>!forbidden.has(i)&&
     (initial?open.some(e=>edges[e].includes(i)):connected.has(i)))
-  return {nodes,open}
+  return {nodes:!free&&me.villages.length<5?nodes:[],open,
+   upgrades:!initial&&!free&&me.cities.length<4?me.villages:[]}
+ }
+ // 폴링 사이의 획득과 약탈은 각자의 이력으로 한 번씩만 표시한다.
+ function changeStock(p,source,amounts,lossTo){
+  if(!total(amounts))return
+  amounts.forEach((n,i)=>p.stock[i]+=lossTo?-n:n)
+  const events=p.receipts
+  events.push({seq:(events.at(-1)?.seq||0)+1,source,amounts,lossTo})
+  if(events.length>8)events.shift()
  }
  function place(me,v){
   const available=choices(me)
   if(!available.nodes.includes(v?.node)||!available.open.includes(v.bridge)||!edges[v.bridge].includes(v.node))throw '빈 꼭짓점과 그곳에 이어진 다리를 고르세요.'
   me.villages.push(v.node);me.bridges.push(v.bridge)
-  record(me.name+' · '+me.villages.length+'번째 마을과 다리를 놓았습니다.')
+  const initial=zero()
+  for(const t of vertices[v.node].tiles)if(tiles[t])initial[tiles[t].good]++
+  changeStock(me,'마을 배치 수확',initial)
+  recordBuild(me,'place',me.villages.length+'번째 마을과 다리를 놓았습니다.',v.node,v.bridge)
   if(turn<players.length*2){
    turn++
    current=players[Math.min(turn-1,players.length*2-turn)]
@@ -144,25 +160,83 @@ module.exports=function createVoyage(max=4){
  }
  function build(me,v){
   const options=choices(me)
-  if(!options)throw '이번 차례의 건설이 끝났습니다.'
-  if(v?.type==='bridge'&&options.open.includes(v.id)){
-   pay(me,[0,0,1,0]);me.bridges.push(v.id)
-   record(me.name+' · 다리를 연결했습니다.')
-  }else if(v?.type==='village'&&options.nodes.includes(v.id)){
-   pay(me,[1,0,0,1]);me.villages.push(v.id)
-   record(me.name+' · 마을을 세웠습니다.')
-  }else throw '내 마을이나 다리와 이어진 빈 곳을 선택하세요.'
-  built=true
+  if(!options)throw '지금은 건설할 수 없습니다.'
+  const id=v?.id
+  if(v?.type==='bridge'&&options.open.includes(id)){
+   if(free)free--
+   else pay(me,costs.bridge)
+   me.bridges.push(id)
+   if(free&&!choices(me).open.length)free=0
+   recordBuild(me,'bridge','다리를 연결했습니다.',undefined,id)
+  }else if(v?.type==='village'&&options.nodes.includes(id)){
+   pay(me,costs.village);me.villages.push(id)
+   recordBuild(me,'village','마을을 세웠습니다.',id)
+  }else if(v?.type==='city'&&options.upgrades.includes(id)){
+   pay(me,costs.city)
+   me.villages.splice(me.villages.indexOf(id),1)
+   me.cities.push(id)
+   recordBuild(me,'city','마을을 도시로 발전시켰습니다.',id)
+  }else throw '건설할 수 있는 곳을 선택하세요.'
+ }
+ function buy(me){
+  if(!draw.length)throw '발전 카드가 소진되었습니다.'
+  pay(me,costs.card)
+  me.cards.push({name:draw.pop(),bought:turn})
+  record(me.name+' · 발전 카드를 한 장 샀습니다.')
+ }
+ function useCard(me,v){
+  const card=me.cards[v?.index]
+  if(played||!index(v?.index,me.cards)||card.bought>=turn||card.name==='승점')
+   throw '지금 사용할 수 없는 카드입니다.'
+  const picks=v.goods,bonus=zero()
+  switch(card.name){
+   case '기사':
+    raidPending=knightRaid=true
+    break
+   case '독점':
+    if(!index(v.good,goods))throw '독점할 자원을 고르세요.'
+    for(const p of players)if(p!==me){
+     const lost=zero()
+     lost[v.good]=p.stock[v.good]
+     bonus[v.good]+=lost[v.good]
+     changeStock(p,'독점으로 빼앗김',lost,me.id)
+    }
+    break
+   case '자원 발견':
+    if(!Array.isArray(picks)||picks.length!==2||!picks.every(i=>index(i,goods)))throw '자원 두 장을 고르세요.'
+    for(const i of picks)bonus[i]++
+    break
+   case '도로 건설':
+    free=2
+    if(!choices(me).open.length){free=0;throw '다리를 놓을 자리가 없습니다.'}
+    break
+  }
+  changeStock(me,card.name,bonus)
+  played=true
+  me.cards.splice(v.index,1)
+  record(me.name+' · '+card.name+' 사용'+(card.name==='독점'?' · '+goods[v.good]:''))
+ }
+ function updateScore(changed){
+  score(players,edges,changed)
+  // 이전 차례에 특별 승점을 넘겨받아도 자기 차례가 시작되어야 승리한다.
+  if(phase==='항해'&&current.score+points(current)>=target){
+   winner=current.id;phase='결과';free=0
+   record(current.name+' · '+(current.score+points(current))+'점으로 승리했습니다.')
+  }
  }
  function next(){
   current=players[(players.indexOf(current)+1)%players.length]
-  turn++;dice=[];built=delivered=false;loot=null
+  turn++;dice=[];production=null;played=false;free=0;knightRaid=false;loot=null
   for(const p of players)p.gain=zero()
  }
  function roll(){
   if(dice.length)throw '이미 주사위를 굴렸습니다.'
   dice=[randomInt(1,7),randomInt(1,7)]
-  if(total(dice)===7){
+  // 생산 시점의 위치와 지급량을 보존해 이후 건설·도둑 이동이 수확 표시를 바꾸지 않게 한다.
+  const sum=total(dice)
+  const fields=tiles.flatMap((tile,i)=>tile?.face===sum&&i!==blocked?[i]:[])
+  production={turn,fields,nodes:[]}
+  if(sum===7){
    for(const p of players){
     const count=total(p.stock)
     if(count>=8)discards.set(p.id,Math.floor(count/2))
@@ -172,13 +246,14 @@ module.exports=function createVoyage(max=4){
    return
   }
   for(const p of players){
-   for(const node of p.villages){
-    for(const t of vertices[node].tiles){
-     const tile=tiles[t]
-     if(t!==blocked&&tile?.face===total(dice))p.gain[tile.good]++
+   for(const node of buildings(p)){
+    const count=p.cities.includes(node)?2:1
+    for(const t of vertices[node].tiles)if(fields.includes(t)){
+     p.gain[tiles[t].good]+=count
+     production.nodes.push({node,t,count})
     }
    }
-   p.gain.forEach((n,i)=>p.stock[i]+=n)
+   changeStock(p,'주사위 수확',p.gain)
   }
   record(current.name+' · 주사위 '+dice.join(' + ')+' = '+total(dice)+' · 총 '+players.reduce((n,p)=>n+total(p.gain),0)+'개 생산'+(tiles[blocked]?.face===total(dice)?' · '+goods[tiles[blocked].good]+' 타일 한 곳 봉쇄':''))
  }
@@ -199,19 +274,24 @@ module.exports=function createVoyage(max=4){
   return tiles.map((tile,i)=>{
    if(!tile||i===blocked)return null
    return players.filter(p=>p!==current&&total(p.stock)>0&&
-    p.villages.some(node=>vertices[node].tiles.includes(i))).map(p=>p.id)
+    buildings(p).some(node=>vertices[node].tiles.includes(i))).map(p=>p.id)
   })
  }
  function moveBandit(v){
   const tile=v?.tile,targets=index(tile,tiles)&&raidOptions()[tile]
   if(!targets)throw '도둑이 없는 다른 생산 타일을 고르세요.'
   if(v.target!==null&&!targets.includes(v.target))throw '그 타일에 마을과 자원이 있는 상대를 선택하세요.'
+  if(knightRaid&&targets.length&&!v.target)throw '약탈할 상대를 고르세요.'
+  if(knightRaid){current.knights++;knightRaid=false}
+  loot=null
   const victim=player(v.target)
   if(victim){
    // 보유한 개별 자원 한 개마다 같은 확률을 부여한다.
    let draw=randomInt(total(victim.stock))
    const good=victim.stock.findIndex(n=>(draw-=n)<0)
-   victim.stock[good]--;current.stock[good]++
+   const taken=zero();taken[good]=1
+   changeStock(victim,'도둑에게 빼앗김',taken,current.id)
+   changeStock(current,'약탈 성공',taken)
    loot={victim:victim.id,good}
   }
   blocked=tile;raidPending=false
@@ -252,9 +332,12 @@ module.exports=function createVoyage(max=4){
   const sides=t.ids.map(player)
   const after=sides.map((p,k)=>p.stock.map((n,j)=>{
    if(n<t.offers[k][j])throw '보유 자원이 부족합니다.'
-   return n-t.offers[k][j]+t.offers[1-k][j]
+   return n-t.offers[k][j]
   }))
-  sides.forEach((p,k)=>p.stock=after[k])
+  sides.forEach((p,k)=>{
+   p.stock=after[k]
+   changeStock(p,'교환 완료',t.offers[1-k])
+  })
   record(sides.map(p=>p.name).join(' ↔ ')+' · 교환 완료')
   trade=null
  }
@@ -264,7 +347,10 @@ module.exports=function createVoyage(max=4){
    throw '모두 자원을 버린 뒤 도둑을 이동하세요.'
   }
   if(a==='skipTurn'&&me===host&&!online(current)){
-   if(raidPending)moveBandit({tile:raidOptions().findIndex(x=>x!==null),target:null})
+   if(raidPending){
+    const opts=raidOptions(),tile=opts.findIndex(x=>x!==null)
+    moveBandit({tile,target:opts[tile][0]??null})
+   }
    trade=null;next();return
   }
   if(trade)return negotiate(me,a,v)
@@ -273,6 +359,11 @@ module.exports=function createVoyage(max=4){
    if(a==='raid')return moveBandit(v)
    throw '먼저 도둑을 이동하세요.'
   }
+  if(free){
+   if(a==='build'&&v?.type==='bridge')return build(me,v)
+   throw '무료 다리 건설을 먼저 완료하세요.'
+  }
+  if(a==='use')return useCard(me,v)
   if(a==='roll')return roll()
   if(!dice.length)throw '먼저 주사위를 굴리세요.'
   if(a==='finish')return next()
@@ -282,31 +373,27 @@ module.exports=function createVoyage(max=4){
    if(!index(v?.give,goods)||!index(v.get,goods)||v.give===v.get)throw '교역소 수량을 확인하세요.'
    const rate=rates(harbors(me))[v.give]
    if(me.stock[v.give]<rate)throw '보유 자원이 부족합니다.'
-   me.stock[v.give]-=rate;me.stock[v.get]++
+   me.stock[v.give]-=rate
+   const received=zero();received[v.get]=1
+   changeStock(me,'교역소',received)
    record(me.name+' · '+(rate===2?'해안 항구 2:1':'등대 교역소 4:1')+' 교환');return
   }
-  if(a==='deliver'){
-   const slot=jobs.findIndex(j=>j.id===v)
-   if(delivered||slot<0)throw '현재 납품할 수 없습니다.'
-   const j=jobs[slot]
-   pay(me,j.cost);me.score+=j.points;delivered=true
-   record(me.name+' · '+j.name+' 납품 +'+j.points+'점')
-   draw.push(j);jobs[slot]=draw.shift()
-   if(me.score>=9){phase='결과';winner=me.id}
-   return
-  }
+  if(a==='buy')return buy(me)
   throw '지금 할 수 없는 행동입니다.'
  }
  function view(me){
   if(!me)return {phase,count:players.length,max}
   const mine=trade?.ids.includes(me.id),ports=harbors(me)
-  return {key:me.key,id:me.id,phase,round,max,host:host===me,chat,log,tiles,jobs,dice,built,delivered,turnNo:turn,
+  return {key:me.key,id:me.id,phase,round,max,host:host===me,chat,log,tiles,dice,turnNo:turn,target,
+   goods,costs,production,receipts:me.receipts,cards:me.cards,played,free,knightRaid,remaining:draw.length,
    ports,rates:rates(ports),discard:discards.size?{required:discards.get(me.id)||0,waiting:[...discards.keys()]}:null,
    blocked,raidPending,raidOptions:raidPending&&me===current?raidOptions():null,
    loot:loot&&(me===current||me.id===loot.victim)?{good:loot.good,taken:me.id===loot.victim}:null,
    grid:tiles.length?grid:null,choices:choices(me),current:current?.id,winner,stock:me.stock,gain:me.gain,busy:!!trade,trade:mine?trade:null,
    players:players.map(p=>({id:p.id,name:p.name,color:p.color,host:p===host,offline:!online(p),
-    villages:p.villages,bridges:p.bridges,score:p.score,count:total(p.stock)}))}
+    villages:p.villages,cities:p.cities,bridges:p.bridges,count:total(p.stock),
+    road:p.road,longest:p.longest,knights:p.knights,army:p.army,cardCount:p.cards.length,
+    score:p.score+(winner===p.id?points(p):0),revealed:winner===p.id?points(p):0}))}
  }
  return function handle({key,a,v,s,r,n}){
   tick()
@@ -317,7 +404,7 @@ module.exports=function createVoyage(max=4){
    if(!name||name.length>12||players.some(p=>p.name===name))throw '중복되지 않는 1~12자 이름을 입력하세요.'
    let color=0
    while(players.some(p=>p.color===color))color++
-   players.push(me={key:randomUUID(),id:randomUUID(),name,color,stock:zero(),villages:[],bridges:[],gain:zero(),score:0,seen:Date.now()})
+   players.push(me={key:randomUUID(),id:randomUUID(),name,color,...pieces(),seen:Date.now()})
    host??=me
   }
   if(!me)return view()
@@ -327,11 +414,14 @@ module.exports=function createVoyage(max=4){
   if(a==='chat'){
    if(typeof v==='string'&&v.trim()){
     if(Date.now()-me.last<350)throw '잠시 후 보내세요.'
-    me.last=Date.now();chat.push({id:me.id,color:me.color,name:me.name,msg:v.trim().slice(0,240)})
+    me.last=Date.now();chat.push({seq:++sequence,id:me.id,color:me.color,name:me.name,msg:v.trim().slice(0,240)})
     if(chat.length>120)chat.shift()
    }
   }else if(a==='leave'&&phase==='대기'){
    players.splice(players.indexOf(me),1);tick();return view()
+  }else if(a==='target'&&phase==='대기'&&me===host){
+   if(!Number.isInteger(v)||v<3||v>22)throw '목표 승점은 3~22점 사이로 정하세요.'
+   target=v
   }else if(a==='start'&&phase==='대기'&&me===host)start()
   else if(a==='reset'&&phase!=='대기'&&me===host)reset()
   else if(phase==='배치'&&n===turn&&a==='place'&&me===current)place(me,v)
@@ -342,6 +432,8 @@ module.exports=function createVoyage(max=4){
   }
   else if(phase==='항해'&&n===turn)play(me,a,v)
   else throw '현재 차례와 권한을 확인하세요.'
+  if(['place','autoPlace','build','buy','raid','finish','skipTurn'].includes(a))
+   updateScore(['place','autoPlace','build'].includes(a))
   return view(me)
  }
 }

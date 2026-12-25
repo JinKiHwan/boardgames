@@ -1,13 +1,11 @@
 const voyage=(()=>{
-const goods=['벼','강철','나무','직물']
+let goods,chatOwner
 const colors=['#ff7665','#60d8ff','#ffd269','#c49bff','#75ec95','#ff9fe3']
-const symbol=[
- '<g stroke="#874813" stroke-width="2" fill="#ffdf65"><path d="M20 38V14M10 38L6 17M30 38l4-21"/><path d="M20 22Q9 22 11 12Q19 12 20 22Q21 12 29 12Q31 22 20 22M20 32Q9 32 11 22Q19 22 20 32Q21 22 29 22Q31 32 20 32M20 16Q12 9 20 2Q28 9 20 16M8 27Q-1 22 4 12Q12 18 8 27M32 27Q41 22 36 12Q28 18 32 27"/></g>',
- '<g stroke="#233653" stroke-width="1.5"><path fill="#e8f7ff" d="m2 26 19-8 16 1 1 10-20 9-17-2Z"/><path fill="#6586ac" d="m16 29 21-10 1 10-20 9Z"/><path fill="#b4cce3" d="m2 26 14 3 2 9-17-2Z"/><path fill="#eaf8ff" d="m5 14 17-9 12 2 2 10-17 9-16-3Z"/><path fill="#5779a2" d="m17 17 17-10 2 10-17 9Z"/><path fill="#b1cee6" d="m5 14 12 3 2 9-16-3Z"/></g>',
- '<g stroke="#50301c" stroke-width="1.7" fill="#94552b"><path d="M2 23 23 11l9 11-20 14Z"/><path d="M14 25 32 13l7 10-17 14Z"/><path d="M8 13 25 2l9 8-17 14Z"/><g fill="#ffd292"><circle cx="8" cy="29" r="7"/><circle cx="20" cy="30" r="7"/><circle cx="13" cy="18" r="7"/></g><path d="m17 13 12-8M25 28l11-8M6 28l3 2m9-1 3 2m-9-15 2 3"/></g>',
- '<g stroke="#4d2d64" stroke-width="1.6" fill="#b58ad5"><path d="M3 15 27 4l10 8v18L16 39 3 30Z"/><path fill="#edd1fa" d="M3 15 27 4l10 8-21 11Z"/><path fill="#8c5cab" d="M16 23l21-11v18L16 39Z"/><path stroke="#ffd89e" stroke-width="3" d="m10 34 1-15L31 9M16 10l10 8v15"/></g>'
-]
-const art=i=>`<svg class="goodArt" viewBox="0 0 40 40" aria-hidden="true">${symbol[i]}</svg>`
+const sheet=i=>`--x:${(i%3)*50}%;--y:${i>2?100:0}%`
+const art=i=>`<span class="goodArt" style="${sheet(i)}" aria-hidden="true"></span>`
+const devArt=i=>`<span class="devArt" style="--dx:${i%4*100/3}%;--dy:${i>=4?100:0}%" aria-hidden="true"></span>`
+const face=name=>devArt(Object.keys(descriptions).indexOf(name))
+const rewards=makeRewards(art,face,buildScene)
 function town(p){
  const col=p.color%3,row=Math.floor(p.color/3)
  return `<g clip-path="url(#hamletCut)"><svg x="-22" y="-24" width="44" height="44" viewBox="${col*512} ${row*512} 512 512" overflow="hidden">
@@ -17,29 +15,48 @@ const emblem=p=>`<svg class="emblem" viewBox="-22 -24 44 44" style="color:${colo
 const goodsLine=values=>values.map((n,i)=>n?goods[i]+' '+n+'개':'').filter(Boolean).join(' · ')||'없음'
 const cmd=(a,label,disabled=false,v='',style='subtle')=>`<button type="button" class="${style}" data-sea="${a}" data-v="${v}" ${disabled?'disabled':''}>${label}</button>`
 const total=a=>a.reduce((s,n)=>s+n,0)
-let raidTile=null,victim=null,discardPick=[0,0,0,0],zoom=false
-let signature='',site=null,link=null,mode=null,boardKey='',give=null,get=null,historyOpen=false,lastRoll='',lastTrade=''
-function showChat(open){
+let raidTile=null,victim=null,discardPick=[],picks=[],selected=null
+let signature='',site=null,link=null,mode=null,boardKey='',give=null,get=null,lastRoll='',lastTrade=''
+function showChat(open,tab){
  document.body.classList.toggle('showChat',open)
  $('quickChat').setAttribute('aria-expanded',String(open))
  $('quickChat').classList.remove('unread')
  $('quickChat').querySelector('span').textContent=open?'닫기':'채팅'
- if(open)$('log').scrollTop=$('log').scrollHeight
+ if(open){
+  if(tab)selectFeed(tab)
+  $('log').scrollTop=$('log').scrollHeight
+  if(feed!=='history')$('chat')[0].focus({preventScroll:true})
+  else $('chatTabs').querySelector('[aria-selected=true]').focus({preventScroll:true})
+ }
 }
 document.getElementById('quickChat').onclick=()=>showChat(!document.body.classList.contains('showChat'))
-const ready=()=>state.current===my.id&&state.dice.length&&!state.busy&&!state.discard&&!state.raidPending&&state.phase==='항해'
+const unlocked=()=>state.current===my.id&&!state.busy&&!state.discard&&!state.raidPending&&!state.free&&state.phase==='항해'
+const ready=()=>unlocked()&&state.dice.length>0
 function players(){
- return `<div class="captains">${state.players.map(p=>`<div class="captain ${state.current===p.id?'active':''}">
+ return `<div class="captains">${state.players.map(p=>{
+  const active=state.current===p.id
+  const info=p.offline?'연결 끊김':state.phase==='대기'?p.host?'방장':'참가자':
+   state.phase==='배치'?'마을 '+p.villages.length+' · 다리 '+p.bridges.length:
+   '자원 '+p.count+' · 교역로 '+p.road
+  const hidden=p.cardCount-p.revealed
+  const backs=hidden?`<span class="backs" title="발전 카드 ${hidden}장">${'<i></i>'.repeat(Math.min(hidden,4))} ${hidden}</span>`:''
+  const knights=p.knights?`<span class="knights" title="공개 기사 ${p.knights}장">${'<i></i>'.repeat(Math.min(p.knights,3))} ${p.knights}</span>`:''
+  return `<div data-player="${p.id}" class="captain ${active?'active':''}" style="--flag:${colors[p.color]}">
   ${emblem(p)}<div><b>${esc(p.name)}${p===my?' (나)':''}</b>
-  <small>${p.offline?'연결 끊김':state.phase==='대기'?p.host?'방장':'참가자':state.phase==='배치'?'마을 '+p.villages.length+' · 다리 '+p.bridges.length:p.score+'점 · 자원 '+p.count+'개'}</small></div>
-  ${p!==my&&state.phase==='항해'?cmd('invite','교환',!ready()||p.offline,p.id):''}</div>`).join('')}</div>`
+  <small>${info}</small></div>${state.phase==='대기'?'':`<strong>${p.score}점</strong>`}
+  ${state.phase==='항해'||state.winner?`<div class="badges">${backs}${knights}
+   ${p.revealed?`<span class="revealed">승점 +${p.revealed}</span>`:''}
+   ${p!==my&&!state.winner?cmd('invite','교환',!ready()||p.offline,p.id):''}</div>`:''}</div>`
+ }).join('')}</div>`
 }
 function waiting(){
- const {max,host,players:ps}=state
- return `<div class="seaBanner"><small>${max===6?'6인 확장':'기본 항로'} · 2~${max}명</small><h2>출항 대기실</h2></div>
-  <h3>참가자 명단 · ${ps.length} / ${max}명</h3>${players()}
-  <p>${ps.length<2?'한 명 더 입장하면 출항할 수 있습니다.':'마을에서 물자를 얻고 거래와 납품으로 9점을 모으세요.'}</p>
-  <div class="actions">${action('leave','나가기',false,'subtle')}${host?action('start','출항하기',ps.length<2||ps.some(p=>p.offline)):'방장의 출항을 기다리는 중'}</div>`
+ const {max,host,players:ps,target}=state
+ return `<div class="seaBanner"><small>${max===6?'확장':'기본'} 지도 · 2~${max}명</small><h2>빌리지워</h2></div>
+  <h3>참가자 · ${ps.length} / ${max}명</h3>${players()}
+  <p>다리를 놓고 마을을 도시로 키우세요. 내 차례에 ${target}점에 도달하면 승리합니다.</p>
+  <div class="actions">${action('leave','나가기',false,'subtle')}
+  ${host?`<label>목표 승점 <select id="targetScore">${Array.from({length:20},(_,i)=>`<option ${i+3===target?'selected':''}>${i+3}</option>`).join('')}</select></label>`
+  +action('start','게임 시작',ps.length<2||ps.some(p=>p.offline)):'방장의 시작을 기다리는 중'}</div>`
 }
 function die(n){
  if(!n)return '<span class="diePlace">?</span>'
@@ -49,13 +66,19 @@ function die(n){
  return `<span class="throw" aria-label="주사위 ${n}"><span class="cube" style="transform:${end}">
  ${faces.map((face,i)=>`<span class="dieSide" style="transform:${face} translateZ(calc(var(--size)/2))">${dots[i].map(k=>`<i style="grid-area:${Math.floor(k/3)+1}/${k%3+1}"></i>`).join('')}</span>`).join('')}</span></span>`
 }
-function animateRoll(d){
+async function animateRoll(d){
  const tray=document.createElement('div')
  tray.className='tossTray'
  tray.innerHTML=`<div class="tossSpace">${d.dice.map(die).join('')}</div>`
  $('board').querySelectorAll('[data-sea]').forEach(button=>button.disabled=true)
  $('board').querySelector('.harvest').textContent='주사위를 굴리는 중…'
+ tray.hidden=true
  $('board').append(tray)
+ // 마지막 배치나 직전 차례의 건설이 끝난 다음에 주사위를 보여 준다.
+ await rewards.finished
+ if(!tray.isConnected)return
+ tray.hidden=false
+ playSound('dice-roll',.08)
  const done=[]
  // 각 주사위가 다른 시점에 착지하고, 충돌할 때마다 반동과 회전량이 줄어든다.
  tray.querySelectorAll('.throw').forEach((el,i)=>{
@@ -112,6 +135,28 @@ function villagePiece(p,chosen){
   </g>
  </g>`
 }
+function cityPiece(p,chosen){
+ const turret=x=>`<g transform="translate(${x} 0)">
+   <path fill="url(#ivory)" d="M-6-17h12V1Q0 5-6 1Z"/>
+   <path fill="#b1845d" stroke="none" d="M2-16h3V1L2 2Z"/>
+   <path fill="currentColor" d="M-8-16 0-31 8-16Q0-13-8-16Z"/>
+   <path fill="#4d3124" d="M-1-6v-5h2v5Z"/>
+   <path fill="none" stroke="#ffd78a" d="M-6-15Q0-13 6-15M-5-2Q0 0 5-2"/>
+  </g>`
+ return `<g class="model" style="color:${pieceColors[p.color]}" stroke="#371d19" stroke-width="1.7" stroke-linejoin="round">
+  <ellipse cy="6" rx="26" ry="12" fill="#24180c99" stroke="none"/>
+  <ellipse cy="3" rx="25" ry="11" fill="#653616"/>
+  <ellipse rx="25" ry="11" fill="currentColor" stroke="${chosen?'#84fffc':'#ffefbf'}" stroke-width="2.5"/>
+  <path d="M0-38V-53L15-49 0-44" fill="currentColor"/>
+  <path d="M-11-25H11V2H-11Z" fill="url(#ivory)"/>
+  <path fill="currentColor" d="M-14-24 0-42 14-24 0-21Z"/>
+  <path fill="#ffefbd" stroke="none" opacity=".65" d="M-12-25 0-40-4-24Z"/>
+  <path fill="#ffde7b" d="M-6-13v-6h3v6zm9 0v-6h3v6Z"/>
+  ${turret(-16)}${turret(16)}
+  <path fill="url(#edgeLight)" d="M-12 3v-15h5v4h5v-4h4v4h5v-4h5V3Q0 8-12 3Z"/>
+  <path fill="#4a271d" d="M-4 6V0a4 4 0 0 1 8 0v6Z"/>
+ </g>`
+}
 function seaBoard(g,screen){
  // 각 타일의 외곽 변만 따라 파도와 모래 띠를 잇는다.
  const coast=g.edges.filter(([a,b])=>{
@@ -149,23 +194,24 @@ function chart(){
  const d=state,g=d.grid,options=d.choices,setup=d.phase==='배치',sum=total(d.dice)
  const {vertices,edges,centers}=g
  const screen=vertices.map(nodeXY)
+ const harvest=new Map()
+ for(const {node,count} of d.production?.nodes||[])harvest.set(node,(harvest.get(node)||0)+count)
  const base='0,-56 58,-28 58,28 0,56 -58,28 -58,-28'
  const tiles=d.tiles.map((t,i)=>{
-  const [x,y]=project(...centers[i]),blocked=d.blocked===i,match=!blocked&&t?.face===sum
+  const [x,y]=project(...centers[i]),blocked=d.blocked===i,match=!blocked&&(d.production?.fields.includes(i)??(t?.face===sum))
   const selectable=!!d.raidOptions?.[i],picked=raidTile===i,market=!t&&ready()
   const title=t?goods[t.good]+(t.face?' '+t.face+'번':'')+(blocked?' · 도둑 봉쇄':''):'등대 교역소'
-  const button=market?'role="button" tabindex="0" aria-label="등대 교역소 열기" data-sea="market"':selectable?`role="button" tabindex="0" aria-label="${title}에 도둑 이동" aria-pressed="${picked}" data-sea="raidTile" data-v="${i}"`:''
-  const badge=t?.face?`<g transform="translate(${blocked?-31:0} -2)"><g class="tileNum">
+  const button=market?'role="button" tabindex="0" aria-label="등대 교역소 열기" data-sea="market"':selectable?`role="button" tabindex="0" aria-label="${title}에 도둑 이동 · 타일 ${i+1}" aria-pressed="${picked}" data-sea="raidTile" data-v="${i}"`:''
+  const badge=t?.face?`<g transform="translate(0 -2)"><g class="tileNum">
    <ellipse cx="2" cy="5" rx="19" ry="17" fill="#23130d91"/>
    <ellipse cy="3" rx="18" ry="16.5" fill="#b58848" stroke="#70461d" stroke-width="1.4"/>
    <ellipse rx="18" ry="16.5" fill="${match?'#fff772':'url(#ivory)'}" stroke="#fffae0" stroke-width="1.5"/>
    <text y="6.5" data-face="${t.face}">${t.face}</text></g></g>`:''
   const edge=blocked?'#ff685e':picked?'#72ffe4':match?'#fff771':selectable?'#ffe5a3':'url(#edgeLight)'
-  const scene=blocked?5:4
-  const picture=t&&!blocked?`<use href="#terrain" x="${-64-128*(t.good%2)}" y="${-64-128*Math.floor(t.good/2)}"/>`:
-   `<use href="#scenery" x="${-64-128*(scene%3)}" y="-192"/>`
-  const label=blocked?'봉쇄 · '+goods[t.good]:t?goods[t.good]:'교역소'
-  const chip=blocked?79:t?(label.length===1?32:44):64
+  const picture=t?`<use href="#terrain" x="${-64-128*(t.good%3)}" y="${-64-128*Math.floor(t.good/3)}"/>`:
+   '<use href="#scenery" x="-192" y="-192"/>'
+  const label=t?goods[t.good]:'교역소'
+  const chip=t?(label.length===1?32:44):64
   return `<g transform="translate(${x} ${y})" class="tile ${match?'producing':''} ${blocked?'blocked':''} ${picked?'targeted':''}" style="--i:${i}">
    <title>${title}</title>
    <g class="plate">
@@ -180,9 +226,11 @@ function chart(){
     </g>
     <polygon class="rimLine" points="${base}" fill="none" stroke="${edge}" stroke-width="${blocked||match||picked?5:3.4}"/>
     <path d="M-56 26V-27L0-54 54-28" stroke="#fff7d9" stroke-opacity=".82" stroke-width="1.5" fill="none"/>
-    ${badge}
-    <g transform="translate(0 ${t?(t.face?-30:0):3})"><rect x="${-chip/2}" y="-10" width="${chip}" height="20" rx="8" fill="${blocked?'#8a2216':'#251c15'}" fill-opacity=".8"/>
-     <text class="landName" y="5">${label}</text></g>
+    ${match?`<polygon class="sunRim" points="${base}" fill="#fff47c29" stroke="#fffdad" stroke-width="6" transform="scale(.91)"/>`:''}
+    ${blocked?`<polygon points="${base}" fill="#dc1929" fill-opacity=".48"/>
+     <image class="bandit" href="/bandit.webp" x="-36" y="-41" width="72" height="78"/>`:
+     `${badge}<g transform="translate(0 ${t?(t.face?-30:0):3})"><rect x="${-chip/2}" y="-10" width="${chip}" height="20" rx="8" fill="#251c15" fill-opacity=".8"/>
+     <text class="landName" y="5">${label}</text></g>`}
     ${picked?'<g transform="translate(32 -7)"><circle r="11" fill="#72ffe8"/><path d="M-5 0l4 4 6-8" stroke="#0a2936" stroke-width="3"/></g>':''}
    </g>${button?`<polygon ${button} points="${base}" fill="transparent"/>`:''}</g>`
  }).join('')
@@ -196,7 +244,7 @@ function chart(){
   const color=owner?pieceColors[owner.color]:chosen?pieceColors[my.color]:'#ffed98'
   const control=possible?`role="button" tabindex="0" aria-label="다리 ${i+1}" data-sea="link" data-v="${i}"`:''
   const size=Math.hypot(X-x,Y-y)-4
-  return `<g transform="translate(${(x+X)/2} ${(y+Y)/2})"><g ${control} class="bridge ${possible?'possible':''}">
+  return `<g transform="translate(${(x+X)/2} ${(y+Y)/2})"><g ${control} data-link="${i}" class="bridge ${possible?'possible':''}">
    <g transform="translate(2 5) rotate(${angle})"><rect x="${-size/2}" y="-6" width="${size}" height="13" rx="3" fill="#25130d" opacity=".82"/></g>
    <g transform="rotate(${angle})">
     <rect x="-23" y="-18" width="46" height="36" fill="transparent"/>
@@ -226,24 +274,32 @@ function chart(){
     </g></g>`
  }).join('')
  const nodes=vertices.map((v,i)=>{
-  const owner=d.players.find(p=>p.villages.includes(i))
+  const owner=d.players.find(p=>p.villages.includes(i)||p.cities.includes(i))
   const chosen=site===i
   const [x,y]=screen[i]
-  if(owner||chosen)return `<g transform="translate(${x} ${y})" class="village"><title>${esc((owner||my).name)} 마을</title>
-   ${villagePiece(owner||my,chosen)}</g>`
+  if(owner||chosen){
+   const city=owner?.cities.includes(i)||mode==='city'&&chosen
+   const upgrade=mode==='city'&&options?.upgrades.includes(i)
+   const count=harvest.get(i)
+   return `<g transform="translate(${x} ${y})">
+    <g data-site="${i}" class="village ${count?'harvesting':''}"><title>${esc((owner||my).name)} ${city?'도시':'마을'}${count?' · 수확 '+count+'장':''}</title>
+    ${count?'<ellipse cy="-7" rx="29" ry="26" stroke="#fff378" stroke-width="3" fill="#ffdb4b70"/>':''}
+    ${city?cityPiece(owner||my,chosen):villagePiece(owner||my,chosen)}
+    </g>
+    ${upgrade?`<circle role="button" tabindex="0" aria-label="도시 승급 ${i+1}" data-sea="site" data-v="${i}" cy="-13" r="27" stroke="#85ffea" stroke-width="4" fill="#87ffe328"/>`:''}</g>`
+  }
   if(!nodeMode||!options.nodes.includes(i))return ''
   return `<g role="button" tabindex="0" aria-label="마을 위치 ${i+1}" data-sea="site" data-v="${i}" transform="translate(${x} ${y})" class="junction">
     <circle r="24" fill="transparent"/><circle r="10" fill="#112f42" stroke="#ffdf92" stroke-width="2"/>
     <path d="M-4 0H4M0-4V4" stroke="#ffedb7" stroke-width="2"/></g>`
  }).join('')
- return `<div class="mapFrame ${zoom?'zoomed':''}"><svg class="isles" viewBox="-132 -81 ${g.width*120+264} 655" aria-label="마을과 다리 지도">
+ return `<div class="mapFrame"><svg class="isles" viewBox="-122 -72 ${g.width*120+244} 632" aria-label="마을과 다리 지도">
  <defs>
  <image id="scenery" href="/islands.webp" width="384" height="256" preserveAspectRatio="none"/>
- <image id="terrain" href="/terrain.webp" width="256" height="256" preserveAspectRatio="none"/>
+ <image id="terrain" href="/resources.webp" width="384" height="256" preserveAspectRatio="none"/>
  <clipPath id="islandCut"><polygon points="${base}"/></clipPath>
  </defs>
- ${seaBoard(g,screen)}${tiles}${piers}${roads}${nodes}</svg></div>
- <div class="mapLegend"><span>${d.tiles.length}칸 · 항구에 마을이나 다리 연결 시 2:1 · ≈ 순환 품목</span>${cmd('zoom',zoom?'축소':'지도 확대')}</div>`
+ ${seaBoard(g,screen)}${tiles}${piers}${roads}${nodes}</svg></div>`
 }
 function banditControls(){
  const d=state
@@ -254,33 +310,72 @@ function banditControls(){
  return `<div class="raidBox">
   <strong>${goods[tile.good]} ${tile.face}번 타일 봉쇄</strong>
   <small>${targets.length?'무작위 자원 1개를 가져올 상대를 고르세요.':'자원을 가진 다른 마을 주인이 없습니다.'}</small>
-  <div class="raidPicks">${buttons}${targets.length?cmd('peace','약탈 안 함',false,'',victim===null?'chosenOwner':'subtle'):''}</div>
-  ${cmd('raid',victim?'이동하고 1개 약탈':'약탈 없이 이동',false,'','gold')}</div>`
+  <div class="raidPicks">${buttons}${targets.length&&!d.knightRaid?cmd('peace','약탈 안 함',false,'',victim===null?'chosenOwner':'subtle'):''}</div>
+  ${cmd('raid',victim?'이동하고 1개 약탈':d.knightRaid&&targets.length?'상대 선택 필요':'약탈 없이 이동',d.knightRaid&&targets.length&&!victim,'','gold')}</div>`
 }
 function controls(){
  const d=state,setup=d.phase==='배치'
  if(d.raidPending)return banditControls()
- if(!setup&&!ready())return ''
- if(setup&&d.current!==my.id)return `<div class="buildLine">${esc(person(d.current).name)} 님이 마을과 다리를 고르고 있습니다.</div>`
- if(!setup&&mode==='port')return dock()
- if(!setup&&mode===null){
-  const opt=d.choices
-  return `<div class="buildLine">${d.built?'<small>이번 차례 건설 완료</small>':
-   cmd('bridge','다리 · 나무 1',!opt?.open.length||!d.stock[2])+cmd('village','마을 · 벼 1, 직물 1',!opt?.nodes.length||!d.stock[0]||!d.stock[3])}
-   ${cmd('market',d.rates.includes(2)?'교역소 · 2:1 할인':'교역소 4 : 1')}</div>`
- }
- const needNode=setup||mode==='village',needLink=setup||mode==='bridge'
- const tip=needNode&&site===null?'마을 사이를 한 칸 이상 띄우고 ＋를 누르세요.':needLink&&link===null?'연결할 다리의 ＋를 누르세요.':setup?'이곳에 마을과 다리를 놓을까요?':'이곳에 건설할까요?'
- return `<div class="buildLine"><span>${tip}</span>${site!==null||link!==null||!setup?cmd('clear',setup?'다시 선택':'취소'):''}
- ${(needNode&&site===null)||(needLink&&link===null)?'':cmd('commit',setup?'배치 확정':'건설 확정',false,'','gold')}</div>`
+ if(d.winner)return ''
+ if(d.current!==my.id)return setup?'<p>마을과 다리 배치 중</p>':''
+ if(!setup&&!['bridge','village','city'].includes(mode))return ''
+ const needNode=setup||mode!=='bridge',needLink=setup||mode==='bridge'
+ const tip=needNode&&site===null?mode==='city'?'도시로 키울 마을을 고르세요.':'마을을 놓을 ＋를 고르세요.':
+  needLink&&link===null?'다리를 놓을 ＋를 고르세요.':setup?'여기에 마을과 다리를 놓을까요?':'여기에 건설할까요?'
+ return `<div class="buildLine"><span>${d.free?'무료 다리 '+d.free+'개 남음 · ':''}${tip}</span>
+  ${site!==null||link!==null||!setup&&!d.free?cmd('clear',setup||d.free?'다시 선택':'취소'):''}
+  ${(needNode&&site===null)||(needLink&&link===null)?'':cmd('commit',setup?'배치 확정':'건설 확정',false,'','gold')}</div>`
+}
+function growth(){
+ const d=state
+ const rows=[
+  ['bridge','다리',d.choices?.open.length,[2,4],'연결'],
+  ['village','마을',d.choices?.nodes.length,[2,4,0,3],my.villages.length+' / 5'],
+  ['city','도시 승급',d.choices?.upgrades.length,[1,0],my.cities.length+' / 4'],
+  ['card','발전 카드',d.remaining,[0,3,1],d.remaining+'장']
+ ]
+ return `<section class="growth"><h3>마을 성장</h3>${rows.map(([key,label,available,order,limit])=>{
+  const cost=d.costs[key]
+  const items=order.map(i=>`<span class="${cost[i]>d.stock[i]?'lack':''}">${art(i)}${goods[i]} ${cost[i]}</span>`).join('')
+  const disabled=!ready()||!available||cost.some((n,i)=>n>d.stock[i])
+  const deck=key==='card'?`<span class="drawPile ${available?'':'empty'}">${devArt(5)}</span>`:''
+  const active=mode===key
+  return cmd(key==='card'?'buy':key,`${deck}<b>${label}</b><small>${active?'✓ 선택됨':limit}</small><span class="cost">${d.free&&key==='bridge'?'무료 건설':items}</span>`,disabled,'','recipe '+(active?'selected':''))
+ }).join('')}</section>`
+}
+const descriptions={
+ '기사':'도둑을 옮기고 인접한 상대에게서 자원 1장을 빼앗습니다.',
+ '독점':'선택한 자원을 다른 참가자에게서 모두 가져옵니다.',
+ '자원 발견':'자원 2장을 고르세요. 같은 종류도 두 번 고를 수 있습니다.',
+ '도로 건설':'즉시 다리 두 개를 무료로 연결합니다.',
+ '승점':'내 차례에 목표를 달성하면 자동으로 공개합니다.'
+}
+function cards(){
+ const d=state
+ const list=Object.keys(descriptions).map(name=>{
+  const count=d.cards.filter(c=>c.name===name).length
+  if(!count)return ''
+  const index=d.cards.findIndex(c=>c.name===name&&c.bought<d.turnNo)
+  const note=name==='승점'?'비공개 +'+count+'점':index<0?'다음 차례부터':d.played?'이번 차례 사용 완료':'사용'
+  return cmd('pickCard',`${face(name)}<b>${name} × ${count}</b><small>${descriptions[name]}</small><strong>${note}</strong>`,!unlocked()||d.played||index<0||name==='승점',index,'ability')
+ }).join('')
+ const card=d.cards[selected]
+ const choose=card&&['독점','자원 발견'].includes(card.name)
+ const count=card?.name==='독점'?1:2
+ return `<div class="abilityBox">${cmd('clear','닫기')}<h2>내 발전 카드 · ${d.cards.length}장</h2>
+ ${card?`${face(card.name)}<h3>${card.name}</h3><p>${descriptions[card.name]}</p>
+ ${choose?`<div class="pickResources">${goods.map((g,i)=>cmd('resource',art(i)+g,picks.length>=count,i)).join('')}</div>
+ <p>${picks.map(i=>goods[i]).join(' + ')||'자원을 선택하세요.'}</p>`:''}
+ <div class="actions">${cmd('back','다시 선택')}${cmd('use','사용 확정',choose&&picks.length!==count,'','gold')}</div>`:
+ `<p>이번 차례에 산 카드는 다음 내 차례부터 쓸 수 있습니다. 승점은 즉시 반영합니다.</p>${list||'아직 구매한 발전 카드가 없습니다.'}`}</div>`
 }
 function dock(){
  const rates=state.rates
- const choices=(a,val)=>goods.map((g,i)=>cmd(a,g+(a==='give'?' '+rates[i]+'개':''),i===(a==='give'?get:give)||(a==='give'&&state.stock[i]<rates[i]),i,'pickGood '+(val===i?'selected':'')+(a==='give'&&rates[i]===2?' bargain':''))).join('')
+ const choices=(a,val)=>goods.map((g,i)=>cmd(a,art(i)+g+' × '+(a==='give'?rates[i]:1),i===(a==='give'?get:give)||(a==='give'&&state.stock[i]<rates[i]),i,'pickGood '+(val===i?'selected':'')+(a==='give'&&rates[i]===2?' bargain':''))).join('')
  const deal=give!==null&&get!==null
  return `<div class="dock">${cmd('clear','닫기')}<b>등대 교역소</b>
  <small>${rates.includes(2)?'기본 4:1 · 항구 할인 '+goods.filter((_,i)=>rates[i]===2).join(', ')+' 2:1':'같은 자원 4개를 원하는 다른 자원 1개로 교환하세요.'}</small>
- <div>줄 자원 ${choices('give',give)}</div><div>받을 자원 1개 ${choices('get',get)}</div>
+ <div>줄 자원<div class="tradeGrid">${choices('give',give)}</div></div><div>받을 자원<div class="tradeGrid">${choices('get',get)}</div></div>
  ${cmd('port',deal?goods[give]+' '+rates[give]+'개 → '+goods[get]+' 1개 교환':'교환하기',!deal,'','gold')}</div>`
 }
 function discardPanel(){
@@ -296,12 +391,6 @@ function discardPanel(){
  <div class="actions">${cmd('emptyPick','다시 선택',!picked)}${cmd('discard',required+'개 버리기 확정',picked!==required,'','gold')}</div>`:''}
  <small role="status">선택 중 · ${pending}</small></div>`
 }
-function contract(j){
- const short=j.cost.some((n,i)=>state.stock[i]<n)
- return `<div class="contract"><b>${j.name}</b> <strong>+${j.points}점</strong>
- <div>${j.cost.map((n,i)=>n?`<span title="${goods[i]}" class="${n>state.stock[i]?'short':''}">${art(i)}${n}</span>`:'').join('')}</div>
- ${cmd('deliver',state.delivered?'납품 완료':short?'자원 부족':'납품',!ready()||state.delivered||short,j.id)}</div>`
-}
 function exchange(){
  const t=state.trade
  if(!t)return ''
@@ -310,7 +399,8 @@ function exchange(){
  if(!t.accepted)return `<div id="deal">${heading}<p>${i?'자원 교환 요청이 도착했습니다.':'상대방의 수락을 기다립니다.'}</p>
  <div class="actions">${cmd('cancel',i?'거절':'요청 취소')}${i?cmd('accept','수락',false,'','gold'):''}</div></div>`
  const final=t.locked.every(Boolean)
- const side=(k,label)=>`<div class="offerLine"><b>${label}</b><strong>${esc(goodsLine(t.offers[k]))}</strong><small>${t.yes[k]?'최종 동의':t.locked[k]?'확정':'조정 중'}</small></div>`
+ const offer=values=>values.map((n,i)=>n?`<span>${art(i)}${goods[i]} × ${n}</span>`:'').join('')||'없음'
+ const side=(k,label)=>`<div class="offerLine"><b>${label}</b><strong>${offer(t.offers[k])}</strong><small>${t.yes[k]?'최종 동의':t.locked[k]?'확정':'조정 중'}</small></div>`
  return `<div id="deal">${heading}<p>${final?'교환하시겠습니까?':'각자 줄 자원을 올리세요. 수량이 바뀌면 양쪽 확정이 풀립니다.'}</p>
  ${final?'':`<div class="provide">${goods.map((g,k)=>`<div>${art(k)} <b>${g}</b><small>보유 ${state.stock[k]}</small>
   <div>${cmd('minus','−',!t.offers[i][k],k)}<b>${t.offers[i][k]}</b>${cmd('plus','+',t.offers[i][k]>=state.stock[k],k)}</div></div>`).join('')}</div>`}
@@ -319,86 +409,141 @@ function exchange(){
  ${t.locked[i]?cmd('unlock','다시 조정'):''}
  ${final?cmd('confirm',t.yes[i]?'상대 동의 대기':'예, 교환합니다',t.yes[i],'','gold'):cmd('lock',t.locked[i]?'상대 확정 대기':'교환 확정',t.locked[i]||t.offers.some(x=>!total(x)),'','gold')}</div></div>`
 }
+function hand(){
+ const cost=!state.free&&state.costs[mode]
+ return `<div class="hand" aria-label="내 자원">${goods.map((g,i)=>`<div class="resource${cost?.[i]?' spending':''}" data-good="${i}" style="${sheet(i)};--tilt:${(i-2)*6}deg;--lift:${(i-2)**2*4}%">
+ <b>${state.stock[i]}</b>${cost?.[i]?`<em>−${cost[i]}</em>`:''}<span>${g}</span></div>`).join('')}</div>`
+}
+function honors(){
+ return `<div class="honors">${[['longest','최장 교역로','다리 5개'],['army','최강 기사단','기사 3장']].map(([id,label,min],i)=>{
+  const p=state.players.find(p=>p[id])
+  return `<div class="${p?'awarded':''}" style="--flag:${p?colors[p.color]:'var(--muted)'}">${devArt(6+i)}<b>${label}</b><strong>+2</strong><small>${p?'보유 · '+esc(p.name):min+' 이상'}</small></div>`
+ }).join('')}</div>`
+}
+function turnPanel(){
+ const d=state,turn=person(d.current),mine=my===turn,setup=d.phase==='배치',go=!d.dice.length
+ const status=d.winner?'승리!':mine?'내 차례':esc(turn.name)+' 님 차례'
+ let sub=setup?'마을마다 인접 생산 타일당 1장씩 받습니다.':
+  d.discard?'자원 정리 중':d.raidPending?(d.knightRaid?'기사 · 도둑 이동':'도둑 이동'):
+  d.loot&&(!d.dice.length||total(d.dice)===7)?goods[d.loot.good]+(d.loot.taken?' 1개를 빼앗겼습니다.':' 1개를 가져왔습니다.'):
+  d.busy?'거래 진행 중':d.free?'무료 다리 건설':go?'주사위를 굴릴 차례입니다.':!total(d.gain)?'이번 수확 없음':'수확 · '+goodsLine(d.gain)
+ if(d.winner)sub=esc(turn.name)+' 님 · '+turn.score+'점'
+ const title=setup?`초기 배치 · ${d.turnNo} / ${2*d.players.length}`:`${d.turnNo}번째 차례 · 목표 ${d.target}점`
+ return `<section class="turnBox"><small>${title}</small><h2>${status}</h2>
+ ${setup?'':`<div class="dice">${die(d.dice[0])}${die(d.dice[1])}${go?'':`<b class="sumPill">= ${total(d.dice)}</b>`}</div>`}
+ <div class="harvest">${sub}</div>
+ ${!d.winner&&mine&&!setup?cmd(go?'roll':'finish',go?'주사위 굴리기':'차례 종료',!unlocked(),'','gold'):''}
+ ${!d.winner&&!d.discard&&turn.offline&&d.host?cmd(setup?'autoPlace':'skipTurn',setup?'오프라인 자동 배치':'오프라인 차례 넘기기'):''}
+ ${controls()}</section>`
+}
+function overlay(){
+ const d=state
+ let content=''
+ if(d.discard)content=discardPanel()
+ else if(d.trade)content=exchange()
+ else if(mode==='port')content=dock()
+ else if(mode==='cards')content=cards()
+ return content?`<div class="curtain"><section role="dialog" aria-label="게임 행동">${content}</section></div>`:''
+}
 function draw(){
  const d=state
  if(d.phase==='대기')return waiting()
- const turn=person(d.current),mine=my===turn,end=!!d.winner
- if(d.phase==='배치'){
-  const order=[...d.players,...d.players.slice().reverse()]
-  return `<div class="rollBar"><div><small>초기 배치 · ${d.turnNo} / ${order.length}</small><h2>${mine?'내 차례':esc(turn.name)+' 님 차례'} · ${turn.villages.length+1}번째 마을</h2></div>
-   ${turn.offline&&d.host?cmd('autoPlace','오프라인 자동 배치'):''}</div>
-   <div class="queue">${order.map((p,i)=>`<span class="${i===d.turnNo-1?'now':i<d.turnNo?'done':''}" style="--flag:${colors[p.color]}">${esc(p.name)}</span>`).join('')}</div>
-   ${chart()}${controls()}
-   <small class="how">각자 마을 2개와 다리 2개를 놓으면 생산 번호가 공개됩니다.</small>
-   ${players()}${d.host?action('reset','게임 중단',false,'stop'):''}`
- }
- const go=!d.dice.length
- const status=end?'항해 종료':mine?'내 차례':esc(turn.name)+' 님 차례'
- const sub=d.discard?'주사위 합 7 · 자원을 8개 이상 가진 참가자는 절반을 버립니다.':d.raidPending?(mine?'합이 7입니다. 도둑을 이동하세요.':'도둑 이동 대기 중'):d.loot?goods[d.loot.good]+(d.loot.taken?' 1개를 빼앗겼습니다.':' 1개를 가져왔습니다.'):d.busy?'거래 진행 중':go?'주사위를 굴릴 차례입니다.':!total(d.gain)?'이번에 받은 자원이 없습니다.':'내 수확 · '+goodsLine(d.gain)
- return `${end?`<div class="seaBanner"><small>최종 ${turn.score}점</small><h2>${esc(turn.name)} 님의 승리!</h2></div>`:''}
- <div class="rollBar"><div><small>${d.turnNo}번째 차례 · 목표 9점</small><h2>${status}</h2></div>
- <div class="dice">${die(d.dice[0])}${die(d.dice[1])}</div>${go?'':`<b class="sumPill">= ${total(d.dice)}</b>`}
- ${end?'':mine?cmd(go?'roll':'finish',go?'주사위 굴리기':d.discard?'자원 정리 중':d.raidPending?'도둑 이동 중':'차례 종료',d.busy||d.raidPending||!!d.discard,'','gold'):!d.discard&&turn.offline&&d.host?cmd('skipTurn','오프라인 차례 넘기기'):''}</div>
- <div class="supply">${goods.map((g,i)=>`<span>${art(i)}${g} <b>${d.stock[i]}</b></span>`).join('')}</div>
- <div class="harvest">${sub}</div>
- ${d.discard?discardPanel():exchange()}
- <div class="lastEvent" role="status">${esc(d.log[0])}</div>
- ${players()}
- ${chart()}${controls()}
- <h3>항구 의뢰 <small>차례마다 한 건</small></h3>
- <div class="contracts">${d.jobs.map(contract).join('')}</div>
- <details id="journal" ${historyOpen?'open':''}><summary>항해 일지</summary>${d.log.map(x=>'<p>'+esc(x)+'</p>').join('')}</details>
- ${d.host?action('reset',end?'대기실로 돌아가기':'게임 중단',false,end?'gold':'stop'):''}`
+ const vp=d.cards.filter(c=>c.name==='승점').length
+ return `<div class="warLayout">
+ <aside class="playerRail">
+  <h3>참가자 <small>${d.players.length}명</small></h3>${players()}
+  ${honors()}
+  <div class="playerFooter"><div class="eventBox">${cmd('journal','게임 기록  ›')}<p role="status">${esc(d.log[0].msg??d.log[0])}</p></div>
+  ${d.host?action('reset',d.winner?'대기실로 돌아가기':'게임 중단',false,d.winner?'gold':'stop'):''}</div>
+ </aside>
+ <section class="island">${chart()}${hand()}</section>
+ <aside class="growthRail">
+ ${turnPanel()}${growth()}
+ <div class="extras">
+ ${cmd('market',d.rates.includes(2)?'교역소 · 2:1':'교역소 · 4:1',!ready())}
+ ${cmd('cards',`<span class="deckBack"></span> 내 발전 카드 · ${d.cards.length}장${vp&&!d.winner?' (+'+vp+'점)':''}`,false,'','vault')}
+ </div></aside>
+ </div>${overlay()}`
 }
-let lastDiscard=''
+function clearSelection(){
+ site=link=give=get=selected=null
+ mode=state.free&&state.current===my.id?'bridge':null
+ picks=[]
+}
+function bridgePiece(p){
+ return `<g stroke="#382017" stroke-width="1.6" stroke-linejoin="round" fill="${pieceColors[p.color]}">
+  <ellipse cy="11" rx="34" ry="5" fill="#03142288" stroke="none"/>
+  <path d="M-32 5Q0-21 32 5V14H21Q0-13-21 14H-32Z" fill="url(#ivory)"/>
+  <path d="M-33 2Q0-25 33 2V7Q0-20-33 7Z"/>
+  <path d="M-25-4V-12M25-4V-12M-12-11V-19M12-11V-19M0-13V-21"/>
+  <path d="M-28-9Q0-32 28-9" fill="none" stroke="#603c1b" stroke-width="4"/>
+  <path d="M-28-10Q0-33 28-10" fill="none" stroke="#ffdfa1"/>
+  <path d="M-32 11h8M32 11h-8M-13 0l-2-3M13 0l2-3M0-3v-4" fill="none" stroke="#b3845b"/>
+  <path d="M0-20V-40L16-36 0-30Z"/>
+  <path d="M-33-14h8V4h-8ZM25-14h8V4h-8Z" fill="url(#edgeLight)"/>
+  <path d="M-35-13l6-8 6 8ZM23-13l6-8 6 8Z"/>
+ </g>`
+}
+function buildScene({build,site,link},p,own){
+ const label={place:'마을과 다리 배치',bridge:'다리 건설',village:'마을 건설',city:'도시 승급'}[build]
+ const token=(kind,id,svg)=>`<svg class="buildToken" data-target=".isles [data-${kind}='${id}']" viewBox="-38 -56 76 76" aria-hidden="true">${svg}</svg>`
+ return `<div class="buildSpot" style="--flag:${colors[p.color]}">
+   <div class="buildModels">
+    ${build==='bridge'?'':token('site',site,build==='city'?cityPiece(p):villagePiece(p))}
+    ${build==='bridge'||build==='place'?token('link',link,bridgePiece(p)):''}
+   </div>
+   <div class="buildBanner"><b>${esc(p.name)}${own?' (나)':''}</b><strong>${label} 완료</strong></div>
+  </div>`
+}
 function render(d,changed){
- if(changed)showChat(false)
+ goods=d.goods
+ if(chatOwner!==d.id){
+  showChat(false)
+  chatOwner=d.id
+ }
  const sig=JSON.stringify({...d,chat:[]})
  if(!changed&&signature===sig)return
- const nextKey=[d.room,d.round,d.phase,d.turnNo,d.built,d.busy,!!d.discard,d.raidPending].join('/')
+ const nextKey=[d.room,d.round,d.phase,d.turnNo,d.busy,!!d.discard,d.raidPending,d.free,d.played,my.bridges.length,my.villages.length,my.cities.length,my.cardCount].join('/')
  const dice=d.room+'/'+d.round+'/'+d.turnNo
  if(d.dice.length&&dice!==lastRoll){
   lastRoll=dice
-  if(!changed&&document.querySelector('.dice')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   animateRoll(d)
-   return
+  if(!changed&&document.querySelector('.dice')){
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    animateRoll(d)
+    return
+   }
+   playSound('dice-roll',.08)
   }
  }
  if(!changed&&d.dice.length&&document.querySelector('.tossTray'))return
  if(nextKey!==boardKey){
-  site=link=mode=give=get=raidTile=victim=null
-  discardPick=[0,0,0,0]
+  clearSelection()
+  raidTile=victim=null
+  discardPick=goods.map(()=>0)
   boardKey=nextKey
  }
  signature=sig
- document.title=(d.current===my.id?'내 차례 · ':'')+'별빛 항로'
- const prior=$('journal')
- historyOpen=!!prior?.open&&!changed
- const scrollX=document.querySelector('.mapFrame')?.scrollLeft||0
- if(changed)zoom=false
+ document.title=(d.current===my.id&&!d.winner?'내 차례 · ':'')+'빌리지워'
  $('board').innerHTML=draw()
- const frame=document.querySelector('.mapFrame')
- if(frame&&zoom)frame.scrollLeft=scrollX
- if(d.discard?.required&&lastDiscard!==dice){
-  lastDiscard=dice
-  showChat(false)
-  document.querySelector('.discardBox').scrollIntoView({block:'nearest'})
- }
+ const effectsDone=rewards.update(d,my)
  if(changed&&d.phase==='배치')document.querySelector('.isles').classList.add('laying')
  if(changed&&d.phase==='항해'&&!d.dice.length)document.querySelector('.isles').classList.add('revealing')
- if(d.trade?.id&&d.trade.id!==lastTrade){
-  showChat(false)
-  $('deal').scrollIntoView({block:'center'})
-  if(audio?.state==='running')tone(660,audio.currentTime,.6,.25,.02)
- }
+ if(effects&&d.trade?.id&&d.trade.id!==lastTrade&&audio?.state==='running')tone(660,audio.currentTime,.6,.25,.02)
  lastTrade=d.trade?.id
  if(changed&&d.winner){
   $('event').className='finale'
-  $('event').innerHTML=`<div class="ceremony">${icon('crown')}<h2 id="eventTitle">${esc(person(d.winner).name)} 님 승리</h2><p>${person(d.winner).score}점으로 항해를 마쳤습니다.</p>${action('dismiss','결과 보기')}</div>`
-  $('event').showModal()
+  $('event').innerHTML=`<div class="ceremony">${icon('crown')}<h2 id="eventTitle">${esc(person(d.winner).name)} 님 승리</h2><p>${person(d.winner).score}점 · 승점 카드 ${person(d.winner).revealed}장 공개</p>${action('dismiss','결과 보기')}</div>`
+  effectsDone.then(()=>{if(state.winner===d.winner&&state.room===d.room&&state.round===d.round)$('event').showModal()})
  }
 }
+document.addEventListener('change',e=>{
+ if(e.target.id==='targetScore')send('target',Number(e.target.value))
+})
 document.addEventListener('keydown',e=>{
+ if(state.game==='voyage'&&e.key==='Escape'&&!document.querySelector('dialog[open]')){
+  if(document.body.classList.contains('showChat'))showChat(false)
+  else if(!state.trade&&!state.discard){clearSelection();signature='';render(state,false)}
+ }
  const button=e.target.closest('.isles [role=button]')
  if(button&&[' ','Enter'].includes(e.key)){e.preventDefault();button.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
 })
@@ -413,13 +558,12 @@ document.addEventListener('click',e=>{
   return send(a,value)
  }
  if(a==='discard')return send(a,discardPick)
- if(a==='zoom')zoom=!zoom
- else if(a==='more')discardPick[k]++
+ if(a==='more')discardPick[k]++
  else if(a==='less')discardPick[k]--
- else if(a==='emptyPick')discardPick=[0,0,0,0]
+ else if(a==='emptyPick')discardPick.fill(0)
  else if(a==='pier'){
-  site=link=null
-  mode='port';give=state.stock[k]>=2?k:null;get=null
+  clearSelection()
+  mode='port';give=state.stock[k]>=2?k:null
  }
  else if(a==='raidTile'){
   raidTile=k
@@ -430,20 +574,24 @@ document.addEventListener('click',e=>{
  else if(a==='raid')return send('raid',{tile:raidTile,target:victim})
  else if(a==='site')site=k
  else if(a==='link')link=k
- else if(a==='clear'){site=link=mode=give=get=null}
- else if(a==='village'||a==='bridge')mode=a
+ else if(a==='clear')clearSelection()
+ else if(a==='journal')return showChat(true,'history')
+ else if(['village','bridge','city','cards'].includes(a)){
+  clearSelection();mode=a
+ }else if(a==='pickCard')selected=k
+ else if(a==='back'){picks=[];selected=null}
+ else if(a==='resource')picks.push(k)
+ else if(a==='use')return send('use',{index:selected,good:picks[0],goods:picks})
  else if(a==='commit'){
   if(state.phase==='배치')return send('place',{node:site,bridge:link})
-  return send('build',{type:mode,id:mode==='village'?site:link})
+  return send('build',{type:mode,id:mode==='bridge'?link:site})
  }
- else if(a==='market'){site=link=give=get=null;mode='port'}
+ else if(a==='market'){clearSelection();mode='port'}
  else if(a==='give')give=k
  else if(a==='get')get=k
- else if(a==='port'){const value={give,get};mode=give=get=null;return send('port',value)}
- else return send(a,a==='deliver'?k:v)
+ else if(a==='port'){const value={give,get};clearSelection();signature='';return send('port',value)}
+ else return send(a,v)
  signature='';render(state,false)
- if(a==='raidTile')document.querySelector('.raidBox')?.scrollIntoView({block:'nearest'})
- if(a==='market'||a==='pier'||a==='site'||a==='link')document.querySelector('.dock,.buildLine')?.scrollIntoView({block:'nearest'})
 })
-return {render}
+return {render,reset:rewards.reset}
 })()
